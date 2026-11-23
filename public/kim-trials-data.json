@@ -1027,6 +1027,104 @@
       "caseNo": "",
       "judgeNote": "재판장 조형우"
     },
+    "gwanjeo-2": {
+      "caseId": "gwanjeo",
+      "level": 1,
+      "date": "2026-12-07",
+      "kind": "pending",
+      "court": "서울중앙지법 형사합의22부",
+      "judgeIds": [
+        "chohw"
+      ],
+      "result": "1심 1차 증인신문 예정 (12.7)",
+      "summary": "2026.11.23 첫 정식 공판에서 김건희·윤한홍 등 피고인 전원이 출석해 혐의 전면 부인을 했습니다. 21그램 건설업체 명의대여 여부가 핵심 쟁점입니다. 재판부는 12.7 1차 증인신문을 진행하도록 지정했습니다.",
+      "requested": "",
+      "sources": [
+        [
+          "파이낸셜뉴스",
+          "https://www.fnnews.com/news/202610191414157842"
+        ],
+        [
+          "뉴스핌",
+          "https://www.newspim.com/news/view/20261002000642"
+        ],
+        [
+          "법률신문",
+          "https://www.lawtimes.co.kr/news/articleViewAmp.html?idxno=229046"
+        ],
+        [
+          "뉴스핌",
+          "https://www.newspim.com/news/view/20261109000612"
+        ],
+        [
+          "법률신문",
+          "https://www.lawtimes.co.kr/news/articleView.html?idxno=229844"
+        ],
+        [
+          "뉴시스",
+          "https://www.newsis.com/view/NISX20261123_0003879162"
+        ],
+        [
+          "뉴스핌",
+          "https://www.newspim.com/news/view/20261123000613"
+        ],
+        [
+          "연합뉴스TV",
+          "https://www.yna.co.kr/view/MYH20261123008700038"
+        ]
+      ],
+      "caseNo": "",
+      "judgeNote": "재판장 조형우"
+    },
+    "gwanjeo-3": {
+      "caseId": "gwanjeo",
+      "level": 1,
+      "date": "2027-01-11",
+      "kind": "pending",
+      "court": "서울중앙지법 형사합의22부",
+      "judgeIds": [
+        "chohw"
+      ],
+      "result": "1심 공판 예정 (2027.1.11)",
+      "summary": "재판부는 피고인 출석이 예정된 다음 공판기일을 2027년 1월 11일로 지정했습니다.",
+      "requested": "",
+      "sources": [
+        [
+          "파이낸셜뉴스",
+          "https://www.fnnews.com/news/202610191414157842"
+        ],
+        [
+          "뉴스핌",
+          "https://www.newspim.com/news/view/20261002000642"
+        ],
+        [
+          "법률신문",
+          "https://www.lawtimes.co.kr/news/articleViewAmp.html?idxno=229046"
+        ],
+        [
+          "뉴스핌",
+          "https://www.newspim.com/news/view/20261109000612"
+        ],
+        [
+          "법률신문",
+          "https://www.lawtimes.co.kr/news/articleView.html?idxno=229844"
+        ],
+        [
+          "뉴시스",
+          "https://www.newsis.com/view/NISX20261123_0003879162"
+        ],
+        [
+          "뉴스핌",
+          "https://www.newspim.com/news/view/20261123000613"
+        ],
+        [
+          "연합뉴스TV",
+          "https://www.yna.co.kr/view/MYH20261123008700038"
+        ]
+      ],
+      "caseNo": "",
+      "judgeNote": "재판장 조형우"
+    },
     "gwanjeo-kimoj-1": {
       "caseId": "gwanjeo-kimoj",
       "level": 1,
@@ -2401,6 +2499,6 @@
         }
       ]
     },
-    "updated": "2026-11-23T17:12:00+09:00"
+    "updated": "2026-11-24T04:29:19+09:00"
   }
 }
