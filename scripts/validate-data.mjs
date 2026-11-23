@@ -6,6 +6,17 @@ import { readFileSync, existsSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildOfflineHtml } from "./offline-build.mjs";
+import {
+  validateMeta,
+  validateCases,
+  validateRulings,
+  validateSentences,
+  validateRulingOrder,
+  validatePeople,
+  validateJudges,
+  findUnscheduledDates,
+  compareOfflineSections,
+} from "./validate-rules.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const publicDir = join(root, "public");
@@ -41,8 +52,6 @@ const EXCLUDED_OUTLETS = [
 
 // 인물 사진의 출처·저작자 표시 필드: 여기 적힌 매체가 하나라도 남아 있으면 검증 실패.
 const PHOTO_CREDIT_FIELDS = ["photoCredit", "photoLicense", "photoLicenseUrl", "photoSource"];
-// 재판부 프로필의 2026-11-19 전원합의체 의견 표기
-const JUDGE_STANCES = ["다수의견", "반대의견"];
 
 let errors = 0;
 let warnings = 0;
@@ -57,6 +66,14 @@ function warn(file, message) {
   console.warn(`  ! ${file}: ${message}`);
 }
 
+// 규칙 모듈이 돌려준 문제를 현재 출력 형식(오류/경고)으로 옮긴다.
+function reportProblems(file, problems) {
+  for (const item of problems) {
+    if (item.level === "warning") warn(file, item.message);
+    else fail(file, item.message);
+  }
+}
+
 function isObject(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
@@ -68,13 +85,6 @@ function firstDifference(a, b) {
     if (a[i] !== b[i]) return i;
   }
   return a.length === b.length ? -1 : limit;
-}
-
-function checkDate(file, label, value) {
-  if (value === "" || value === undefined || value === null) return;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(Date.parse(value))) {
-    fail(file, `${label} 날짜 형식이 올바르지 않습니다: ${JSON.stringify(value)}`);
-  }
 }
 
 // 문자열 하나(저작자 표시·출처 URL 등)에 인용 금지 언론사가 들어 있는지 판별한다. 아니면 빈 문자열.
@@ -111,89 +121,32 @@ function validateDataset(file, data) {
 
   const { cases, rulings, sentences, people, judges } = data;
 
-  for (const [caseId, item] of Object.entries(cases)) {
-    if (!isObject(item)) {
-      fail(file, `cases.${caseId} 가 객체가 아닙니다`);
-      continue;
-    }
-    for (const field of ["order", "title", "charge", "status"]) {
-      if (item[field] === undefined || item[field] === "") {
-        fail(file, `cases.${caseId}.${field} 가 비어 있습니다`);
-      }
-    }
-    if (!Array.isArray(item.defendantIds)) {
-      fail(file, `cases.${caseId}.defendantIds 가 배열이 아닙니다`);
-    } else {
-      for (const personId of item.defendantIds) {
-        if (!people[personId]) fail(file, `cases.${caseId} 가 없는 인물을 참조합니다: ${personId}`);
-      }
-    }
-  }
+  // 스키마·참조 무결성 규칙(순수 모듈). 단위 테스트가 같은 규칙을 함께 검증한다.
+  reportProblems(file, validateMeta(data.meta));
+  reportProblems(file, validateCases(cases, people));
+  reportProblems(file, validateRulings(rulings, cases, judges));
+  reportProblems(file, validateSentences(sentences, rulings, cases, people));
+  reportProblems(file, validateRulingOrder(rulings));
+  reportProblems(file, validatePeople(people));
+  reportProblems(file, validateJudges(judges));
 
+  // 판결 출처: 인용 금지 언론사가 섞였는지 확인한다.
   for (const [rulingId, ruling] of Object.entries(rulings)) {
-    if (!isObject(ruling)) {
-      fail(file, `rulings.${rulingId} 가 객체가 아닙니다`);
-      continue;
-    }
-    if (!cases[ruling.caseId]) {
-      fail(file, `rulings.${rulingId}.caseId 가 없는 사건을 참조합니다: ${ruling.caseId}`);
-    }
-    checkDate(file, `rulings.${rulingId}.date`, ruling.date);
-    if (![1, 2, 3].includes(ruling.level)) {
-      fail(file, `rulings.${rulingId}.level 은 1~3 이어야 합니다: ${ruling.level}`);
-    }
-    if (Array.isArray(ruling.judgeIds)) {
-      for (const judgeId of ruling.judgeIds) {
-        if (!judges[judgeId]) fail(file, `rulings.${rulingId} 가 없는 판사를 참조합니다: ${judgeId}`);
-      }
-    }
-    if (Array.isArray(ruling.sources)) {
-      for (const source of ruling.sources) {
-        if (!Array.isArray(source) || source.length < 2 || !source[1]) {
-          fail(file, `rulings.${rulingId}.sources 형식이 올바르지 않습니다: ${JSON.stringify(source)}`);
-          continue;
-        }
-        const excluded = findExcludedOutlet(source);
-        if (excluded) {
-          fail(
-            file,
-            `rulings.${rulingId}.sources 에 인용 금지 언론사가 있습니다: ${excluded} — ${JSON.stringify(source)} (연합뉴스·한겨레·경향신문·KBS·MBC·SBS·법률신문 등으로 교체하세요)`,
-          );
-        }
+    if (!isObject(ruling) || !Array.isArray(ruling.sources)) continue;
+    for (const source of ruling.sources) {
+      const excluded = findExcludedOutlet(source);
+      if (excluded) {
+        fail(
+          file,
+          `rulings.${rulingId}.sources 에 인용 금지 언론사가 있습니다: ${excluded} — ${JSON.stringify(source)} (연합뉴스·한겨레·경향신문·KBS·MBC·SBS·법률신문 등으로 교체하세요)`,
+        );
       }
     }
   }
 
-  for (const [sentenceId, sentence] of Object.entries(sentences)) {
-    if (!isObject(sentence)) {
-      fail(file, `sentences.${sentenceId} 가 객체가 아닙니다`);
-      continue;
-    }
-    const ruling = rulings[sentence.rulingId];
-    if (!ruling) {
-      fail(file, `sentences.${sentenceId}.rulingId 가 없는 판결을 참조합니다: ${sentence.rulingId}`);
-    } else if (sentence.caseId && ruling.caseId !== sentence.caseId) {
-      fail(
-        file,
-        `sentences.${sentenceId}.caseId(${sentence.caseId})가 판결의 사건(${ruling.caseId})과 다릅니다`,
-      );
-    }
-    if (!cases[sentence.caseId]) {
-      fail(file, `sentences.${sentenceId}.caseId 가 없는 사건을 참조합니다: ${sentence.caseId}`);
-    }
-    if (!people[sentence.personId]) {
-      fail(file, `sentences.${sentenceId}.personId 가 없는 인물을 참조합니다: ${sentence.personId}`);
-    }
-    for (const field of ["outcome", "sentence"]) {
-      if (!sentence[field]) fail(file, `sentences.${sentenceId}.${field} 가 비어 있습니다`);
-    }
-  }
-
+  // 인물 프로필: 인용 금지 언론사 사진 표기와 사진 파일 존재를 확인한다.
   for (const [personId, person] of Object.entries(people)) {
-    if (!isObject(person) || !person.name) {
-      fail(file, `people.${personId} 에 name 이 없습니다`);
-      continue;
-    }
+    if (!isObject(person)) continue;
     for (const field of PHOTO_CREDIT_FIELDS) {
       const excluded = findExcludedOutletText(person[field]);
       if (excluded) {
@@ -212,53 +165,30 @@ function validateDataset(file, data) {
     }
   }
 
+  // 판사 프로필의 이전 판결 출처: 정론지·대법원 보도자료여야 하고, 인용 금지 언론사는 막는다.
+  // (구조·필수 항목 검사는 validateJudges 규칙 모듈이 담당한다)
   for (const [judgeId, judge] of Object.entries(judges)) {
-    if (!isObject(judge) || !judge.name) fail(file, `judges.${judgeId} 에 name 이 없습니다`);
-    // 선택 필드(재판부 탭 프로필): 임명 정보·2026-11-19 전원합의체 의견·주요 이전 판결.
-    // 이전 판결은 정론지·대법원 보도자료 출처를 반드시 달고, 인용 금지 언론사는 막는다.
-    if (!isObject(judge)) continue;
-    if (judge.stance !== undefined && !JUDGE_STANCES.includes(judge.stance)) {
-      fail(file, `judges.${judgeId}.stance 값이 올바르지 않습니다: ${JSON.stringify(judge.stance)}`);
-    }
-    for (const field of ["appointed", "note", "opinion"]) {
-      if (judge[field] !== undefined && (typeof judge[field] !== "string" || !judge[field].trim())) {
-        fail(file, `judges.${judgeId}.${field} 는 비어 있지 않은 문자열이어야 합니다`);
-      }
-    }
-    if (judge.order !== undefined && !Number.isFinite(judge.order)) {
-      fail(file, `judges.${judgeId}.order 가 숫자가 아닙니다: ${JSON.stringify(judge.order)}`);
-    }
-    if (judge.history === undefined) continue;
-    if (!Array.isArray(judge.history) || !judge.history.length) {
-      fail(file, `judges.${judgeId}.history 는 비어 있지 않은 배열이어야 합니다`);
-      continue;
-    }
+    if (!isObject(judge) || !Array.isArray(judge.history)) continue;
     judge.history.forEach((item, i) => {
-      const label = `judges.${judgeId}.history[${i}]`;
-      if (!isObject(item)) {
-        fail(file, `${label} 가 객체가 아닙니다`);
-        return;
-      }
-      for (const field of ["case", "year", "conclusion"]) {
-        if (typeof item[field] !== "string" || !item[field].trim()) {
-          fail(file, `${label}.${field} 가 비어 있습니다 (사건명·연도·결론을 함께 적어야 합니다)`);
-        }
-      }
-      if (!Array.isArray(item.sources) || !item.sources.length) {
-        fail(file, `${label}.sources 가 없습니다 (정론지·대법원 보도자료 출처를 1건 이상 달아야 합니다)`);
-        return;
-      }
+      if (!isObject(item) || !Array.isArray(item.sources)) return;
       for (const source of item.sources) {
-        if (!Array.isArray(source) || source.length < 2 || !/^https?:\/\//.test(String(source[1] || ""))) {
-          fail(file, `${label}.sources 형식이 올바르지 않습니다: ${JSON.stringify(source)}`);
-          continue;
-        }
         const excluded = findExcludedOutlet(source);
         if (excluded) {
-          fail(file, `${label}.sources 에 인용 금지 언론사가 있습니다: ${excluded} — ${JSON.stringify(source)}`);
+          fail(file, `judges.${judgeId}.history[${i}].sources 에 인용 금지 언론사가 있습니다: ${excluded} — ${JSON.stringify(source)}`);
         }
       }
     });
+  }
+
+  // 일정 관리: 본문에 예정된 공판·선고 날짜가 있으면 같은 사건의 kind=pending 판결이 있어야 한다.
+  // 없으면 타임라인의 "선고·공판 예정" 필터에 잡히지 않아 일정 관리에 빈틈이 생긴다.
+  const asOf = data.meta && data.meta.info && data.meta.info.asOf;
+  for (const hit of findUnscheduledDates(rulings, asOf)) {
+    fail(
+      file,
+      `rulings.${hit.rulingId} 의 본문에 예정된 일정(${hit.date})이 있지만 같은 사건(${hit.caseId})의 kind=pending 판결이 없습니다 ` +
+        `(타임라인 "선고·공판 예정"에 표시되지 않습니다 — pending 판결로 분리하세요)`,
+    );
   }
 }
 
@@ -284,17 +214,15 @@ function validateOfflineHtml(file) {
       }
     }
     const current = JSON.parse(readFileSync(join(publicDir, source), "utf8"));
-    for (const section of ["cases", "rulings", "people", "judges"]) {
-      const embeddedIds = new Set(Object.keys(embedded[section] || {}));
-      const currentIds = new Set(Object.keys(current[section] || {}));
-      const missing = [...currentIds].filter((id) => !embeddedIds.has(id));
-      const extra = [...embeddedIds].filter((id) => !currentIds.has(id));
-      if (missing.length) {
-        warn(file, `${name} 내장 ${section} 에 현재 데이터의 항목이 없습니다: ${missing.slice(0, 5).join(", ")}`);
-      }
-      if (extra.length) {
-        warn(file, `${name} 내장 ${section} 에 현재 데이터에 없는 항목이 있습니다: ${extra.slice(0, 5).join(", ")}`);
-      }
+    // 선고 문장(sentences)까지 대조해야 오프라인 사본이 현재 데이터와 어긋나지 않는다.
+    for (const problem of compareOfflineSections(embedded, current, [
+      "cases",
+      "rulings",
+      "sentences",
+      "people",
+      "judges",
+    ])) {
+      reportProblems(file, [problem]);
     }
   }
 }
