@@ -691,3 +691,42 @@ body.graph-fs-open{overflow:hidden}
   .imp-badge{font-size:10px;padding:1px 5px}
   .imp-chip{padding:7px 10px;font-size:12px}
 }
+
+/* ===== 검색어 하이라이트 ===== */
+mark.hl{background:#FFF1A8;color:inherit;padding:0 1px;border-radius:2px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) mark.hl{background:#6A5A16;color:#FFF7D6}}
+:root[data-theme="dark"] mark.hl{background:#6A5A16;color:#FFF7D6}
+
+/* ===== 법원 사건번호 ===== */
+.caseno-chip{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:4px;font-size:12.5px;color:var(--accent);border-bottom:1px dashed var(--accent);padding:1px 0}
+.caseno-chip:hover{border-bottom-style:solid}
+.caseno-chip.copied{border-bottom-style:solid;color:var(--s-final)}
+.caseno-missing{all:unset;cursor:pointer;font-size:12.5px;color:var(--muted);border:1px dashed var(--line);border-radius:999px;padding:2px 9px;white-space:nowrap}
+.caseno-missing:hover{border-color:var(--accent);color:var(--accent)}
+
+/* 사건번호 미확인 추적 목록 */
+.caseno-tracker{border:1px solid var(--line);background:var(--surface);padding:14px 16px;margin-bottom:18px;display:grid;gap:10px}
+.ct-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.ct-head h3{font-family:var(--f-display);font-size:16px;font-weight:700;margin:0;color:var(--ink)}
+.ct-head .mono{font-size:12px;color:var(--muted);font-weight:500}
+.ct-lead{margin:0;font-size:12.5px;line-height:1.7;color:var(--muted);text-wrap:pretty}
+.ct-lead code{font-family:var(--f-mono);font-size:11.5px;background:var(--bg);padding:1px 4px;border-radius:3px}
+.ct-group{display:grid;gap:6px}
+.ct-group h4{margin:0;font-size:12.5px;font-weight:700;color:var(--ink);display:flex;align-items:center;gap:6px}
+.ct-group h4 .mono{font-size:11.5px;color:var(--muted);font-weight:500}
+.ct-list{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.ct-list li{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;font-size:13px;line-height:1.6}
+.ct-case{font-weight:600;color:var(--ink)}
+.ct-case:hover{color:var(--accent)}
+.ct-list .m{font-size:12px;color:var(--muted)}
+.ct-src{font-size:12px;color:var(--accent);white-space:nowrap}
+
+@media (max-width:600px){
+  /* 사건번호 칩은 터치 영역을 확보한다 */
+  .caseno-chip{min-height:30px;padding:3px 4px;font-size:13px}
+  .caseno-missing{min-height:30px;padding:4px 11px;font-size:13px}
+  .caseno-tracker{padding:12px 13px;gap:9px}
+  .ct-head h3{font-size:15px}
+  .ct-list li{gap:6px 8px;font-size:12.5px}
+  .ct-list .pill{font-size:11px;padding:1px 7px}
+}

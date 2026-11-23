@@ -246,11 +246,121 @@ function impMatch(m, q) {
   return false;
 }
 
+// ===== 검색어 하이라이트 =====
+// 검색 결과 화면에서 질의가 걸린 자리를 표시한다.
+// 검색 규칙(textMatches)과 같은 우선순위를 쓴다.
+//  1) 완성형 문자열이 들어 있으면 그 위치를 표시한다.
+//  2) 완성형으로 없으면 초성 매칭 위치를 찾는다. chosungOf 는 글자 단위로 대응하므로 위치를 그대로 옮길 수 있다.
+// 반환값: {text, hit} 배열 — hit:true 인 조각만 <mark> 로 감싸면 된다.
+function highlightSpans(text, query) {
+  const src = text == null ? "" : String(text);
+  const q = String(query || "").trim().toLowerCase();
+  if (!q || !src) return [{ text: src, hit: false }];
+  const lower = src.toLowerCase();
+  const ranges = [];
+  let from = 0;
+  for (;;) {
+    const i = lower.indexOf(q, from);
+    if (i < 0) break;
+    ranges.push([i, i + q.length]);
+    from = i + q.length;
+  }
+  if (!ranges.length) {
+    const cq = chosungOf(q);
+    const ct = chosungOf(lower);
+    if (cq && ct.includes(cq)) {
+      let f = 0;
+      for (;;) {
+        const i = ct.indexOf(cq, f);
+        if (i < 0) break;
+        ranges.push([i, i + cq.length]);
+        f = i + cq.length;
+      }
+    }
+  }
+  if (!ranges.length) return [{ text: src, hit: false }];
+  const spans = [];
+  let pos = 0;
+  for (const [a, b] of ranges) {
+    if (a > pos) spans.push({ text: src.slice(pos, a), hit: false });
+    spans.push({ text: src.slice(a, b), hit: true });
+    pos = b;
+  }
+  if (pos < src.length) spans.push({ text: src.slice(pos), hit: false });
+  return spans;
+}
+
+// ===== URL 쿼리 파라미터(검색·필터 상태) =====
+// 해시는 라우트(기록부·탭·모달), 쿼리 파라미터는 필터 상태를 맡는다.
+// 링크를 공유하거나 새로고침해도 같은 화면이 되도록 둘을 분리해 담는다.
+const FILTER_STATUSES = ["final", "sup", "app", "trial", "sched"];
+const OUTCOME_FILTERS = ["innocent", "aggravated", "mitigated"];
+const PERSON_SORTS = ["cases", "severity", "name"];
+const CHART_SORTS = ["reduction", "severity", "name"];
+const CHART_FILTERS = ["all", "agr", "mit", "acq"];
+function parseQueryState(search) {
+  const p = new URLSearchParams(String(search || "").replace(/^\?/, ""));
+  const pick = (key) => p.get(key);
+  const state = {
+    q: (pick("q") || "").trim(),
+    status: FILTER_STATUSES.includes(pick("status")) ? pick("status") : null,
+    outcomeFilter: OUTCOME_FILTERS.includes(pick("outcome")) ? pick("outcome") : null,
+    tlSched: pick("sched") === "1",
+    personCat: pick("pcat") || "all",
+    judgeCat: pick("jcat") || "all",
+    personSort: PERSON_SORTS.includes(pick("sort")) ? pick("sort") : "cases",
+    chartSort: CHART_SORTS.includes(pick("csort")) ? pick("csort") : "reduction",
+    chartFilter: CHART_FILTERS.includes(pick("cfilter")) ? pick("cfilter") : "all",
+  };
+  return state;
+}
+// state → 쿼리 파라미터 문자열. 기본값은 빼고(URL 을 짧게), 값이 있는 것만 담는다.
+function buildQueryString(state) {
+  const s = state || {};
+  const p = new URLSearchParams();
+  if (s.q) p.set("q", s.q);
+  if (s.status) p.set("status", s.status);
+  if (s.outcomeFilter) p.set("outcome", s.outcomeFilter);
+  if (s.tlSched) p.set("sched", "1");
+  if (s.personCat && s.personCat !== "all") p.set("pcat", s.personCat);
+  if (s.judgeCat && s.judgeCat !== "all") p.set("jcat", s.judgeCat);
+  if (s.personSort && s.personSort !== "cases") p.set("sort", s.personSort);
+  if (s.chartSort && s.chartSort !== "reduction") p.set("csort", s.chartSort);
+  if (s.chartFilter && s.chartFilter !== "all") p.set("cfilter", s.chartFilter);
+  const out = p.toString();
+  return out ? "?" + out : "";
+}
+
+// ===== 사건번호 추적 =====
+// 법원 사건번호가 아직 확인되지 않은 판결 — 하급심·상고심 사건번호를 계속 채워 넣기 위한 목록.
+// ruling.kind 가 "ruling"(선고 완료) 인 항목만 대상으로 한다(예정 항목에는 사건번호가 붙지 않는다).
+function missingCaseNoList(cases) {
+  const out = [];
+  for (const c of cases || []) {
+    for (const r of c.rulings || []) {
+      if (!r || r.kind !== "ruling") continue;
+      if (r.caseNo) continue;
+      out.push({
+        caseId: c.id,
+        caseTitle: c.title,
+        rulingId: r.id,
+        level: r.level,
+        court: r.court,
+        date: r.date,
+      });
+    }
+  }
+  return out;
+}
+
 // ===== Node(단위 테스트)용 export. 브라우저에서는 module 이 없어 그냥 넘어간다. =====
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     VIEWS, DATASET_KEYS, TARGET_TYPES,
-    CHO, chosungOf, textMatches,
+    CHO, chosungOf, textMatches, highlightSpans,
+    FILTER_STATUSES, OUTCOME_FILTERS, PERSON_SORTS, CHART_SORTS, CHART_FILTERS,
+    parseQueryState, buildQueryString,
+    missingCaseNoList,
     isAcq, getSentenceWeight, sentenceMonths, caseOutcome, calculateOutcomeStats,
     parseHash, targetViewOf, targetCardIdOf,
     todayOf, isSchedRuling,

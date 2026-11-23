@@ -24,6 +24,8 @@ try{
     initRoute=route;
   }
 }catch(e){}
+// URL 쿼리 파라미터(검색어·필터)를 상태로 읽는다 — 링크로 공유한 화면을 그대로 복원한다.
+try{Object.assign(state,parseQueryState(location.search))}catch(e){}
 
 // 데이터셋(특검 기록부) 설정: 전환 스위처와 각 뷰의 동적 텍스트가 이 설정을 따른다
 const DATASETS={
@@ -80,6 +82,15 @@ function model(){
 }
 function hay(c){return [c.title,c.charge,...c.defendants.map(d=>d.name+" "+(d.role||"")+" "+(d.category||"")+" "+(d.keyRole||"")),...c.rulings.flatMap(r=>[r.court,r.judgeNote,r.caseNo,r.result,r.summary,...r.judgeNames])].join(" ")}
 
+// ===== 검색어 하이라이트 =====
+// 질의가 걸린 자리를 <mark> 로 감싼다(검색 규칙과 같은 초성 규칙 사용).
+// 검색어가 없으면 esc() 만 적용한 문자열을 돌려준다.
+function hl(text){
+  const raw=text==null?"":String(text);
+  if(!state.q)return esc(raw);
+  return highlightSpans(raw,state.q).map(s=>s.hit?`<mark class="hl">${esc(s.text)}</mark>`:esc(s.text)).join("");
+}
+
 function personHay(p,items){return [p.name,p.role,p.category,p.keyRole,p.statusNote,...(items||[]).map(hay)].join(" ")}
 
 function filterCases(cases){return cases.filter(c=>(!state.status||c.status===state.status)&&(!state.q||textMatches(hay(c),state.q))&&(!state.outcomeFilter||caseOutcome(c)[state.outcomeFilter].length>0))}
@@ -89,6 +100,7 @@ function clearSearch(){
   state.q="";
   const inp=document.getElementById("q");
   if(inp){inp.value="";inp.focus()}
+  replaceHash();
   render();
 }
 function updateSearchUI(cases){
@@ -196,14 +208,69 @@ function justiceProfilesHTML(p){
 function renderSummary(cases){
   const el=document.getElementById("summary");
   el.innerHTML=["final","sup","app","trial","sched"].map(k=>`<button type="button" id="sum-${k}" data-s="${k}" aria-pressed="${state.status===k}"><span class="n">${cases.filter(c=>c.status===k).length}</span><span class="l"><span class="dot" style="background:var(--s-${k})"></span>${STATUS[k].label}</span></button>`).join("");
-  el.querySelectorAll("button").forEach(b=>b.onclick=()=>{state.status=state.status===b.dataset.s?null:b.dataset.s;render()});
+  el.querySelectorAll("button").forEach(b=>b.onclick=()=>{state.status=state.status===b.dataset.s?null:b.dataset.s;pushURL();render()});
 }
 const judgeLine=r=>r.judgeNote||r.judgeNames.join(" · ");
 function links(r){
   const out=[];
-  if(r.caseNo)out.push(`<a href="${PORTAL}" target="_blank" rel="noopener">판결서 신청 ↗</a>`);
+  if(r.caseNo)out.push(`<a href="${PORTAL}" target="_blank" rel="noopener">사건번호 ${hl(r.caseNo)} · 판결서 신청 ↗</a>`);
   (r.sources||[]).forEach(([l,u])=>out.push(`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(l)} ↗</a>`));
   return out.join(" ");
+}
+
+// ===== 법원 사건번호 =====
+// 사건번호는 탭하면 복사된다(모바일에서 길게 누를 필요 없이).
+function caseNoHTML(r){
+  if(!r||!r.caseNo)return "";
+  return `<button type="button" class="caseno-chip" onclick="copyCaseNo(this,'${esc(r.caseNo)}')" title="사건번호 복사" aria-label="사건번호 ${esc(r.caseNo)} 복사"><span class="mono">${hl(r.caseNo)}</span></button>`;
+}
+function copyCaseNo(btn,no){
+  const text=String(no||"").trim();
+  if(!text)return;
+  const ok=()=>{
+    showToast("사건번호를 복사했어요");
+    if(btn){const label=btn.getAttribute("data-label")||btn.textContent;if(!btn.getAttribute("data-label"))btn.setAttribute("data-label",label);btn.classList&&btn.classList.add("copied");setTimeout(()=>{btn.textContent=label;btn.classList&&btn.classList.remove("copied")},1500)}
+  };
+  try{
+    if(typeof navigator!=="undefined"&&navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(ok,()=>{legacyCopy(text,ok)});return}
+  }catch(e){}
+  legacyCopy(text,ok);
+}
+// 사건번호 미확인 추적 목록: 하급심·상고심 사건번호를 계속 채워 넣기 위한 목록.
+// 사건별 뷰 상단에 접이식으로 붙인다(사건 카드에서 [사건번호 미확인] 을 누르면 여기로 이동).
+// 필터(상태·검색어)와 무관하게 전체 사건을 기준으로 계산한다 — 데이터 보강 목록은 항상 전체가 맞다.
+let caseNoTrackerOpen=false;
+function renderCaseNoTracker(allCases){
+  const list=missingCaseNoList(allCases);
+  const byLevel={1:[],2:[],3:[]};
+  list.forEach(x=>{(byLevel[x.level]=byLevel[x.level]||[]).push(x)});
+  const rows=[1,2,3].filter(lv=>byLevel[lv]&&byLevel[lv].length).map(lv=>{
+    const items=byLevel[lv].map(x=>{
+      const r=(store.rulings||{})[x.rulingId]||{};
+      const src=(r.sources||[])[0];
+      return `<li><span class="pill ${x.level===3?"st-final":x.level===2?"st-app":"st-trial"}">${LV[x.level]}</span>
+        <a class="ct-case" href="#case-${esc(x.caseId)}" onclick="goToCase('${esc(x.caseId)}');return false;">${hl(x.caseTitle)}</a>
+        <span class="m">${hl(x.court)} · ${fmt(x.date)}</span>
+        ${src?`<a class="ct-src" href="${esc(src[1])}" target="_blank" rel="noopener">${esc(src[0])} ↗</a>`:""}</li>`;
+    }).join("");
+    return `<div class="ct-group"><h4>${LV[lv]} <span class="mono">${byLevel[lv].length}건</span></h4><ul class="ct-list">${items}</ul></div>`;
+  }).join("");
+  return `<section class="caseno-tracker" id="caseno-tracker">
+    <div class="ct-head"><h3>사건번호 미확인 · 추적 목록 <span class="mono">${list.length}건</span></h3>
+      <button type="button" class="lk-btn" data-ct-toggle aria-expanded="${caseNoTrackerOpen}">${caseNoTrackerOpen?"접기":"펼치기"}</button></div>
+    <p class="ct-lead">선고가 끝났지만 법원 사건번호가 아직 보도에 확인되지 않은 판결입니다. 사법정보공개포털에서 사건번호를 확인해 <code>public/*-data.json</code> 의 <code>rulings[].caseNo</code> 에 채워 넣으면 사건 카드·타임라인에 표시됩니다.
+      <a href="${PORTAL}" target="_blank" rel="noopener">사법정보공개포털 ↗</a></p>
+    ${caseNoTrackerOpen?rows:""}
+  </section>`;
+}
+function openCaseNoTracker(){
+  state.view="cases";
+  try{localStorage.setItem("ins-view",state.view)}catch(e){}
+  caseNoTrackerOpen=true;
+  render();
+  replaceHash();
+  const el=document.getElementById("caseno-tracker");
+  if(el&&el.scrollIntoView)el.scrollIntoView({behavior:"smooth",block:"start"});
 }
 
 // 피고인별 선고 리스트: 피고인명 배지와 형량 텍스트 시각적 분리
@@ -212,9 +279,9 @@ function sentList(r){
   const s=[...r.sentences].sort((a,b)=>(a.outcome==="무죄")-(b.outcome==="무죄"));
   return `<ul class="sents">${s.map(x=>`
     <li class="sent-item">
-      <span class="sent-person">${esc(x.person?.name||x.personId)}</span>
-      <span class="sent-result ${x.outcome==='무죄'?'acq':''}">${esc(x.sentence)}</span>
-      ${x.requested?`<span class="sent-rq">(구형 ${esc(x.requested)})</span>`:""}
+      <span class="sent-person">${hl(x.person?.name||x.personId)}</span>
+      <span class="sent-result ${x.outcome==='무죄'?'acq':''}">${hl(x.sentence)}</span>
+      ${x.requested?`<span class="sent-rq">(구형 ${hl(x.requested)})</span>`:""}
     </li>`).join("")}</ul>`;
 }
 
@@ -264,6 +331,7 @@ function copyRulingQuote(btn,id){
 // 인사이트 필터 칩: 클릭 시 해당 결과 토글
 function toggleOutcomeFilter(k){
   state.outcomeFilter=state.outcomeFilter===k?null:k;
+  pushURL();
   render();
 }
 function renderInsights(cases){
@@ -286,15 +354,27 @@ function currentHash(){
   if(state.modalPerson)return "#"+state.dataset+"/person/"+state.modalPerson;
   return "#"+state.dataset+"/"+state.view;
 }
-// 현재 state 에 맞는 해시로 URL을 갱신한다.
+// 현재 state 에 맞는 URL(쿼리 파라미터 + 해시)로 URL을 갱신한다.
+// 필터 상태는 쿼리 파라미터에 담고(링크 공유·새로고침 유지), 해시는 라우트만 맡는다.
 function updateURL(push){
-  const h=currentHash();
+  const url=buildQueryString(state)+currentHash();
   try{
-    if(push&&history.pushState)history.pushState({modal:state.modalPerson?"person":null,id:state.modalPerson||null,dataset:state.dataset},"",h);
-    else if(history.replaceState)history.replaceState(null,"",h);
-  }catch(e){}
+    if(push&&history.pushState)history.pushState({modal:state.modalPerson?"person":null,id:state.modalPerson||null,dataset:state.dataset},"",url);
+    else if(history.replaceState)history.replaceState(null,"",url);
+  }catch(e){
+    // file:// 로 연 오프라인 사본에서는 pushState 가 막힌다 — 해시만 갱신한다.
+    try{location.hash=currentHash()}catch(e2){}
+  }
 }
 function replaceHash(){updateURL(false)}
+// 필터를 바꾼 직후 호출해 뒤로 가기로 되돌아갈 수 있게 한다(검색어 입력은 replace 로 물량을 줄인다).
+function pushURL(){updateURL(true)}
+// 쿼리 파라미터만 갱신하고 해시(딥링크 대상)는 그대로 둔다.
+// 사건·재판부 딥링크로 이동할 때 필터를 풀면서도 대상 해시를 잃지 않기 위해 쓴다.
+function syncQueryURL(){
+  const url=buildQueryString(state)+(location.hash||currentHash());
+  try{if(history.replaceState)history.replaceState(history.state,null,url)}catch(e){}
+}
 // 사건·재판부 딥링크: 대상 탭을 열고, 카드를 가릴 수 있는 필터·검색을 푼 뒤 스크롤·강조한다.
 // 최초 진입(applyInitRoute)과 이미 열린 화면의 해시 변경(applyRoute)이 이 한 곳을 함께 쓴다.
 // (예전에는 최초 진입만 탭을 바꿔서, 이미 열린 화면에서 해시만 바뀌면 숨은 뷰에서 카드를 찾다 실패했다)
@@ -310,6 +390,7 @@ function followTarget(t){
   else state.outcomeFilter=null;
   state.view=view;
   try{localStorage.setItem("ins-view",view)}catch(e){}
+  syncQueryURL();
   render();
   focusCard(cardId);
   if(t.targetType==="case")syncCaseMetaTitle(t.targetId);
@@ -325,6 +406,10 @@ function followHashTarget(r){
 // popstate(브라우저 뒤로/앞으로 가기): 해시를 해석해 모달·데이터셋·뷰·타깃을 동기화한다.
 function applyRoute(){
   const r=parseHash(location.hash);
+  // 뒤로 가기로 필터 상태가 바뀌면 쿼리 파라미터도 다시 읽는다.
+  try{Object.assign(state,parseQueryState(location.search))}catch(e){}
+  const qEl=document.getElementById("q");
+  if(qEl&&qEl.value!==state.q)qEl.value=state.q;
   const modal=document.getElementById("person-dialog");
   const isPersonRoute=!!(r&&r.targetType==="person");
   if(r&&r.dataset&&r.dataset!==state.dataset){applyDataset(r.dataset,false,true);fetchRemote(r.dataset)}
@@ -350,9 +435,9 @@ function resultHTML(r){
   const acqClass = isAcq(r) ? " acq" : "";
   const m = r.result.match(/^([가-힣]{2,4})\s+(징역.*|무기징역|무죄.*)/);
   if(m){
-    return `<span class="person-tag">${esc(m[1])}</span><span class="sentence-tag${acqClass}">${esc(m[2])}</span>`;
+    return `<span class="person-tag">${hl(m[1])}</span><span class="sentence-tag${acqClass}">${hl(m[2])}</span>`;
   }
-  return `<span class="sentence-tag${acqClass}">${esc(r.result)}</span>`;
+  return `<span class="sentence-tag${acqClass}">${hl(r.result)}</span>`;
 }
 
 // 기준일·예정 판정: 순수 로직은 core.js, 현재 시각·데이터 기준일(asOf)은 여기서 넣는다.
@@ -385,29 +470,29 @@ function renderTimeline(cases){
       const upTxt = isUpcoming ? (String(r.result||"").includes("선고 예정") ? "선고 예정" : "공판 예정") : "";
       const upBadge = upTxt ? ` <span class="badge-upcoming">${upTxt}</span>` : "";
       return `<article class="ev k-${k}"><div class="d">${fmt(r.date).slice(5)}</div><div class="b">
-        <div class="t">${tag} <strong>${esc(c.title)}</strong>${upBadge}</div>
-        <div class="r">${resultHTML(r)}${r.requested&&!r.sentences.length?` <span class="m">(구형 ${esc(r.requested)})</span>`:""}</div>
+        <div class="t">${tag} <strong>${hl(c.title)}</strong>${upBadge}</div>
+        <div class="r">${resultHTML(r)}${r.requested&&!r.sentences.length?` <span class="m">(구형 ${hl(r.requested)})</span>`:""}</div>
         ${r.sentences.length>1?sentList(r):""}
-        ${r.summary?`<div class="m">${esc(r.summary)}</div>`:""}
+        ${r.summary?`<div class="m">${hl(r.summary)}</div>`:""}
         ${quoteHTML(r)}
-        <div class="m"><button type="button" class="judge-link" onclick="goToPanel('${esc(r.court)}')" title="[재판부] 탭에서 이 재판부 카드 열기">${esc(r.court)}</button>${judgeLine(r)?` · <button type="button" class="judge-link" onclick="goToPanel('${esc(r.court)}')" title="[재판부] 탭에서 이 재판부 카드 열기">${esc(judgeLine(r))}</button>`:""}${r.caseNo?` · <span class="mono">${esc(r.caseNo)}</span>`:""}</div>
+        <div class="m"><button type="button" class="judge-link" onclick="goToPanel('${esc(r.court)}')" title="[재판부] 탭에서 이 재판부 카드 열기">${hl(r.court)}</button>${judgeLine(r)?` · <button type="button" class="judge-link" onclick="goToPanel('${esc(r.court)}')" title="[재판부] 탭에서 이 재판부 카드 열기">${hl(judgeLine(r))}</button>`:""}${r.caseNo?` · ${caseNoHTML(r)}`:""}</div>
         <div class="m">${links(r)}</div></div></article>`}).join("")}</div></section>`}).join("")}</div>`;
 }
-function renderCases(cases){
-  if(!cases.length)return empty();
-  return `<div class="cases">${cases.map(c=>{const st=STATUS[c.status]||STATUS.sched;
+function renderCases(cases,allCases){
+  if(!cases.length)return renderCaseNoTracker(allCases||cases)+empty();
+  return renderCaseNoTracker(allCases||cases)+`<div class="cases">${cases.map(c=>{const st=STATUS[c.status]||STATUS.sched;
     const stages=[1,2,3].map(lv=>{const r=c.rulings.find(x=>x.level===lv);
       if(!r)return `<div class="stage empty"><div class="lbl"><span>${LV[lv]}</span></div>아직 해당 없음</div>`;
       return `<div class="stage"><div class="lbl"><span>${LV[lv]}${r.kind==="pending"?" · 진행":""}</span><span class="mono">${fmt(r.date)}</span></div>
-        <div class="res">${resultHTML(r)}${r.summary?`<small>${esc(r.summary)}</small>`:""}</div>
+        <div class="res">${resultHTML(r)}${r.summary?`<small>${hl(r.summary)}</small>`:""}</div>
         ${r.sentences.length>1?sentList(r):""}
         ${quoteHTML(r,{compact:true})}
-        <dl><dt>재판부</dt><dd><button type="button" class="judge-link" onclick="goToPanel('${esc(r.court)}')" title="[재판부] 탭에서 이 재판부 카드 열기">${esc(r.court)}</button></dd>${judgeLine(r)?`<dt>판사</dt><dd><button type="button" class="judge-link" onclick="goToPanel('${esc(r.court)}')" title="[재판부] 탭에서 이 재판부 카드 열기">${esc(judgeLine(r))}</button></dd>`:""}
-        <dt>사건번호</dt><dd class="mono">${r.caseNo?esc(r.caseNo):"보도 미확인"}</dd>${r.requested?`<dt>구형</dt><dd>${esc(r.requested)}</dd>`:""}</dl>
+        <dl><dt>재판부</dt><dd><button type="button" class="judge-link" onclick="goToPanel('${esc(r.court)}')" title="[재판부] 탭에서 이 재판부 카드 열기">${hl(r.court)}</button></dd>${judgeLine(r)?`<dt>판사</dt><dd><button type="button" class="judge-link" onclick="goToPanel('${esc(r.court)}')" title="[재판부] 탭에서 이 재판부 카드 열기">${hl(judgeLine(r))}</button></dd>`:""}
+        <dt>사건번호</dt><dd class="mono">${r.caseNo?caseNoHTML(r):`<button type="button" class="caseno-missing" onclick="openCaseNoTracker()" title="사건번호가 아직 보도에 확인되지 않았습니다 — 추적 목록에서 확인">사건번호 미확인</button>`}</dd>${r.requested?`<dt>구형</dt><dd>${hl(r.requested)}</dd>`:""}</dl>
         <div class="links">${links(r)}</div></div>`}).join("");
-    return `<article class="case" id="case-${esc(c.id)}"><div class="case-h"><div class="top"><h3>${esc(c.title)}</h3><div class="top-right"><span class="pill ${st.cls}">${st.label}</span><button type="button" class="share-btn" onclick="copyDeepLink('case','${esc(c.id)}')" title="사건 링크 복사" aria-label="${esc(c.title)} 사건 링크 복사">🔗</button></div></div>
-      <div class="who">피고인 ${esc(c.defendants.map(d=>d.name).join(", "))}</div><div class="who">혐의 ${esc(c.charge)}</div></div>
-      <div class="rail">${stages}</div>${c.note?`<div class="case-n">${esc(c.note)}</div>`:""}</article>`}).join("")}</div>`;
+    return `<article class="case" id="case-${esc(c.id)}"><div class="case-h"><div class="top"><h3>${hl(c.title)}</h3><div class="top-right"><span class="pill ${st.cls}">${st.label}</span><button type="button" class="share-btn" onclick="copyDeepLink('case','${esc(c.id)}')" title="사건 링크 복사" aria-label="${esc(c.title)} 사건 링크 복사">🔗</button></div></div>
+      <div class="who">피고인 ${hl(c.defendants.map(d=>d.name).join(", "))}</div><div class="who">혐의 ${hl(c.charge)}</div></div>
+      <div class="rail">${stages}</div>${c.note?`<div class="case-n">${hl(c.note)}</div>`:""}</article>`}).join("")}</div>`;
 }
 
 // 인물사전 렌더링 (카테고리는 데이터셋별 정의)
@@ -450,7 +535,8 @@ function renderPeople(cases,P){
   cases.forEach(c=>c.defendants.forEach(d=>{(map[d.id]=map[d.id]||{person:d,items:[]}).items.push(c)}));
   let list=Object.values(map);
 
-  // 역할군 카테고리 필터
+  // 역할군 카테고리 필터 — URL 에 실린 값이 현재 기록부에 없는 카테고리면 전체로 되돌린다.
+  if(state.personCat&&state.personCat!=="all"&&!CATEGORIES().includes(state.personCat))state.personCat="all";
   if(state.personCat && state.personCat!=="all"){
     list=list.filter(x=>(x.person.category||"기타")===state.personCat);
   }
@@ -505,7 +591,7 @@ function renderPeople(cases,P){
       if(isAcq) cls += " acq";
       else if(isFinal) cls += " st-final";
       else if(isHeavy) cls += " st-heavy";
-      return `<span class="${cls}">${esc(sn)}</span>`;
+      return `<span class="${cls}">${hl(sn)}</span>`;
     }).join("") : "";
 
     return `<article class="person" id="person-${esc(person.id)}">
@@ -514,15 +600,15 @@ function renderPeople(cases,P){
           ${avatarHTML(person)}
           <div class="person-head-main">
             <div class="top-row">
-              <h3>${esc(person.name)} <small>${esc(person.role||"")}</small></h3>
-              <span class="cat-pill">${esc(cat)}</span>
+              <h3>${hl(person.name)} <small>${hl(person.role||"")}</small></h3>
+              <span class="cat-pill">${hl(cat)}</span>
             </div>
             ${statusChips?`<div class="person-badges">${statusChips}</div>`:""}
           </div>
         </div>
       </div>
 
-      ${keyRole?`<div class="role-box"><strong>행적·혐의:</strong> ${esc(keyRole)}</div>`:""}
+      ${keyRole?`<div class="role-box"><strong>행적·혐의:</strong> ${hl(keyRole)}</div>`:""}
 
       <div class="pcase-list">
         <div style="font-size:12px;color:var(--muted);font-weight:600">관련 재판 (${items.length}건)</div>
@@ -532,11 +618,11 @@ function renderPeople(cases,P){
             const txt=s?s.sentence:(r.kind==="pending"?r.result:"");
             if(!txt)return "";
             const isAcq = s && s.outcome==="무죄";
-            return `<span class="step"><span class="lv">${LV[r.level]}</span> <span class="step-sent ${isAcq?"acq":""}">${esc(txt)}</span></span>`;
+            return `<span class="step"><span class="lv">${LV[r.level]}</span> <span class="step-sent ${isAcq?"acq":""}">${hl(txt)}</span></span>`;
           }).filter(Boolean);
           return `<div class="pcase-item">
             <div class="ct">
-              <a href="#case-${esc(c.id)}" onclick="goToCase('${esc(c.id)}');return false;">${esc(c.title)}</a>
+              <a href="#case-${esc(c.id)}" onclick="goToCase('${esc(c.id)}');return false;">${hl(c.title)}</a>
               <span class="pill ${st.cls}">${st.label}</span>
             </div>
             <div class="chain">${steps.length?steps.join(' <span class="arr">→</span> '):'<span class="m">선고 전</span>'}</div>
@@ -573,7 +659,8 @@ function goToCase(caseId){
   state.view="cases";
   try{localStorage.setItem("ins-view","cases")}catch(e){}
   render();
-  if(history.replaceState)history.replaceState(null,"","#"+state.dataset+"/case/"+caseId);
+  // 딥링크 해시(#기록부/사건/ID)는 유지하고 검색·필터 쿼리 파라미터만 함께 남긴다.
+  if(history.replaceState)history.replaceState(null,"",buildQueryString(state)+"#"+state.dataset+"/case/"+caseId);
   focusCard("case-"+caseId);
   syncCaseMetaTitle(caseId);
 }
@@ -598,7 +685,7 @@ function openPersonModal(personId,opts){
     if(isAcq) cls += " acq";
     else if(isFinal) cls += " st-final";
     else if(isHeavy) cls += " st-heavy";
-    return `<span class="${cls}">${esc(sn)}</span>`;
+    return `<span class="${cls}">${hl(sn)}</span>`;
   }).join("") : "";
 
   content.innerHTML=`
@@ -606,9 +693,9 @@ function openPersonModal(personId,opts){
       <div class="modal-person">
         ${avatarHTML(person,"lg")}
         <div class="modal-person-text">
-          <h2 id="modal-person-name">${esc(person.name)} <small style="font-size:15px;color:var(--muted);font-weight:400">${esc(person.role||"")}</small></h2>
+          <h2 id="modal-person-name">${hl(person.name)} <small style="font-size:15px;color:var(--muted);font-weight:400">${hl(person.role||"")}</small></h2>
           <div class="sub">
-            <span class="cat-pill">${esc(person.category||"기타")}</span>
+            <span class="cat-pill">${hl(person.category||"기타")}</span>
             ${statusChips}
           </div>
           ${photoCreditHTML(person,true)}
@@ -623,7 +710,7 @@ function openPersonModal(personId,opts){
       ${person.keyRole?`
       <div class="modal-section">
         <h4>핵심 행적 및 혐의</h4>
-        <div class="role-box" style="font-size:14px;padding:12px 14px"><strong>행적·혐의:</strong> ${esc(person.keyRole)}</div>
+        <div class="role-box" style="font-size:14px;padding:12px 14px"><strong>행적·혐의:</strong> ${hl(person.keyRole)}</div>
       </div>`:""}
 
       <div class="modal-section">
@@ -633,20 +720,20 @@ function openPersonModal(personId,opts){
             const st=STATUS[c.status]||STATUS.sched;
             return `<div class="modal-case">
               <div class="modal-case-title">
-                <span>${esc(c.title)}</span>
+                <span>${hl(c.title)}</span>
                 <span class="pill ${st.cls}">${st.label}</span>
               </div>
-              <div style="font-size:13px;color:var(--muted)">혐의: ${esc(c.charge)}</div>
+              <div style="font-size:13px;color:var(--muted)">혐의: ${hl(c.charge)}</div>
               <div style="display:grid;gap:6px;margin-top:6px;border-top:1px dashed var(--line);padding-top:6px">
                 ${c.rulings.map(r=>{
                   const s=r.sentences.find(x=>x.personId===personId);
                   const txt=s?s.sentence:(r.kind==="pending"?r.result:"");
                   const isAcq = s && s.outcome==="무죄";
                   return `<div class="modal-ruling-row">
-                    <div class="ruling-court"><span class="lv-badge">${LV[r.level]}</span> <span>${esc(r.court)}</span></div>
+                    <div class="ruling-court"><span class="lv-badge">${LV[r.level]}</span> <span>${hl(r.court)}</span></div>
                     <div class="ruling-sent">
-                      ${txt?`<span class="sent-badge ${isAcq?'acq':''}">${esc(txt)}</span>`:'<span class="m">-</span>'}
-                      ${s&&s.requested?`<span class="sent-rq">(구형 ${esc(s.requested)})</span>`:''}
+                      ${txt?`<span class="sent-badge ${isAcq?'acq':''}">${hl(txt)}</span>`:'<span class="m">-</span>'}
+                      ${s&&s.requested?`<span class="sent-rq">(구형 ${hl(s.requested)})</span>`:''}
                     </div>
                   </div>`;
                 }).join("")}
@@ -760,25 +847,26 @@ function render(){
   }
   if(isJudges){
     jview.innerHTML=renderJudges(cases.filter(c=>!state.status||c.status===state.status));
-    jview.querySelectorAll("[data-jcat]").forEach(btn=>btn.onclick=()=>{state.judgeCat=btn.dataset.jcat;render()});
+    jview.querySelectorAll("[data-jcat]").forEach(btn=>btn.onclick=()=>{state.judgeCat=btn.dataset.jcat;pushURL();render()});
     return;
   }
   const list=filterCases(cases);
-  view.innerHTML=state.view==="timeline"?renderTimeline(list):state.view==="cases"?renderCases(list):state.view==="charts"?renderCharts(cases.filter(c=>!state.status||c.status===state.status)):renderPeople(cases.filter(c=>!state.status||c.status===state.status),P);
+  view.innerHTML=state.view==="timeline"?renderTimeline(list):state.view==="cases"?renderCases(list,cases):state.view==="charts"?renderCharts(cases.filter(c=>!state.status||c.status===state.status)):renderPeople(cases.filter(c=>!state.status||c.status===state.status),P);
 
   if(state.view==="charts"){
-    document.querySelectorAll("[data-csort]").forEach(b=>b.onclick=()=>{state.chartSort=b.dataset.csort;render()});
-    document.querySelectorAll("[data-cfilter]").forEach(b=>b.onclick=()=>{state.chartFilter=state.chartFilter===b.dataset.cfilter?"all":b.dataset.cfilter;render()});
+    document.querySelectorAll("[data-csort]").forEach(b=>b.onclick=()=>{state.chartSort=b.dataset.csort;pushURL();render()});
+    document.querySelectorAll("[data-cfilter]").forEach(b=>b.onclick=()=>{state.chartFilter=state.chartFilter===b.dataset.cfilter?"all":b.dataset.cfilter;pushURL();render()});
   }
 
   // 이벤트 바인딩
   if(state.view==="timeline"){
-    document.querySelectorAll(".tf-chip").forEach(b=>b.onclick=()=>{state.tlSched=b.dataset.tf==="sched";render()});
+    document.querySelectorAll(".tf-chip").forEach(b=>b.onclick=()=>{state.tlSched=b.dataset.tf==="sched";pushURL();render()});
   }
   if(state.view==="people"){
     document.querySelectorAll(".cat-btn").forEach(btn=>{
       btn.onclick=()=>{
         state.personCat=btn.dataset.cat;
+        pushURL();
         render();
       };
     });
@@ -786,6 +874,7 @@ function render(){
     if(sel){
       sel.onchange=e=>{
         state.personSort=e.target.value;
+        pushURL();
         render();
       };
     }
@@ -808,15 +897,19 @@ function trackSearchDebounced(){
     },500);
   }catch(e){}
 }
-document.getElementById("q").addEventListener("input",e=>{state.q=e.target.value.trim();render();trackSearchDebounced()});
-document.getElementById("q").addEventListener("keydown",e=>{if(e.key==="Escape"&&state.q)clearSearch()});
+// 검색어 입력은 replace 로 URL 을 갱신한다(타이핑마다 히스토리를 쌓지 않는다).
+const qInput=document.getElementById("q");
+if(qInput){qInput.value=state.q||"";qInput.addEventListener("input",e=>{state.q=e.target.value.trim();replaceHash();render();trackSearchDebounced()});qInput.addEventListener("keydown",e=>{if(e.key==="Escape"&&state.q)clearSearch()})}
 document.getElementById("q-clear").onclick=clearSearch;
 // 0건 empty state의 [검색어 초기화]·[필터 해제] 등 동적으로 렌더되는 버튼 위임 처리
 if(document.addEventListener)document.addEventListener("click",e=>{
   const t=e.target&&e.target.closest?e.target.closest("[data-q-clear]"):null;
   if(t)clearSearch();
   const f=e.target&&e.target.closest?e.target.closest("[data-f-clear]"):null;
-  if(f){state.outcomeFilter=null;state.tlSched=false;render()}
+  if(f){state.outcomeFilter=null;state.tlSched=false;pushURL();render()}
+  // 사건번호 추적 목록 접기·펼치기
+  const ct=e.target&&e.target.closest?e.target.closest("[data-ct-toggle]"):null;
+  if(ct){caseNoTrackerOpen=!caseNoTrackerOpen;render()}
   // 데이터 로딩 실패 배너의 [다시 불러오기]
   const r=e.target&&e.target.closest?e.target.closest("[data-retry-load]"):null;
   if(r){setLoadError(null);fetchRemote(state.dataset)}
@@ -1304,7 +1397,7 @@ function renderJudges(cases){
   const cards=list.map(p=>{
     const roleOf=n=>p.roles[n]||"";
     const membersHTML=p.members.length
-      ?p.members.map(m=>`${roleOf(m.name)?`<strong>${esc(roleOf(m.name))}</strong>`:""}${esc(m.name)} ${esc(shortPos(m.position))}`).join(" · ")
+      ?p.members.map(m=>`${roleOf(m.name)?`<strong>${hl(roleOf(m.name))}</strong>`:""}${hl(m.name)} ${hl(shortPos(m.position))}`).join(" · ")
       :(p.rulings.map(r=>r.judgeNote).filter(Boolean)[0]||`<span class="m-none">판사 정보 미확인</span>`);
     const stats=[`담당 판결 ${p.stats.total}건`];
     if(p.stats.finals)stats.push(`선고 ${p.stats.finals}건`);
@@ -1324,12 +1417,12 @@ function renderJudges(cases){
       const k = isUpcoming ? "sched" : (r.level===3?"final":r.level===2?"app":"trial");
       const pill = pend ? `<span class="pill st-sched">${LV[r.level]} · ${isUpcoming ? "예정" : "진행 중"}</span>` : `<span class="pill st-${k}">${LV[r.level]}</span>`;
       return `<div class="judge-case">
-        <div class="ct">${pill}<a href="#case-${esc(r.caseId)}" onclick="goToCase('${esc(r.caseId)}');return false;" title="사건별 뷰에서 해당 사건 열기">${esc(r.caseTitle)}</a>${r.date?`<span class="d">${fmt(r.date)}</span>`:""}</div>
-        <div class="r">${resultHTML(r)}${r.requested&&!r.sentences.length?` <span class="m">(구형 ${esc(r.requested)})</span>`:""}</div>
+        <div class="ct">${pill}<a href="#case-${esc(r.caseId)}" onclick="goToCase('${esc(r.caseId)}');return false;" title="사건별 뷰에서 해당 사건 열기">${hl(r.caseTitle)}</a>${r.date?`<span class="d">${fmt(r.date)}</span>`:""}</div>
+        <div class="r">${resultHTML(r)}${r.requested&&!r.sentences.length?` <span class="m">(구형 ${hl(r.requested)})</span>`:""}</div>
         ${r.sentences.length>1?sentList(r):""}
-        ${r.summary?`<div class="m">${esc(r.summary)}</div>`:""}
-        ${r.judgeNote?`<div class="m">${esc(r.judgeNote)}</div>`:""}
-        ${r.caseNo?`<div class="m mono">${esc(r.caseNo)}</div>`:""}
+        ${r.summary?`<div class="m">${hl(r.summary)}</div>`:""}
+        ${r.judgeNote?`<div class="m">${hl(r.judgeNote)}</div>`:""}
+        ${r.caseNo?`<div class="m mono">${hl(r.caseNo)}</div>`:""}
       </div>`;
     }).join("");
     return `<article class="person judge-card" id="${panelIdOf(p.court)}">
