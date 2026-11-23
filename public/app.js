@@ -74,7 +74,8 @@ function model(){
   });
   const cases=Object.entries(store.cases||{}).map(([id,c])=>({id,...c,
     defendants:(c.defendantIds||[]).map(p=>({id:p,...(P[p]||{name:p})})),
-    rulings:(rulByCase[id]||[]).sort((a,b)=>a.level-b.level)})).sort((a,b)=>(a.order??99)-(b.order??99));
+    // 재판 단계는 날짜 순으로 쌓인다(파기환송심은 상고심 뒤에 이어진다). 날짜가 같을 때만 심급으로 정렬한다.
+    rulings:(rulByCase[id]||[]).sort((a,b)=>String(a.date||"9999").localeCompare(String(b.date||"9999"))||a.level-b.level)})).sort((a,b)=>(a.order??99)-(b.order??99));
   return {cases,P};
 }
 function hay(c){return [c.title,c.charge,...c.defendants.map(d=>d.name+" "+(d.role||"")+" "+(d.category||"")+" "+(d.keyRole||"")),...c.rulings.flatMap(r=>[r.court,r.judgeNote,r.caseNo,r.result,r.summary,...r.judgeNames])].join(" ")}
