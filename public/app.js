@@ -12,7 +12,7 @@ function trackEvent(name,data){
     if(typeof window!=="undefined"&&window.umami&&typeof window.umami.track==="function")window.umami.track(name,data);
   }catch(e){}
 }
-let state={view:"timeline",status:null,q:"",personCat:"all",personSort:"cases",judgeCat:"all",err:null,stale:false,dataset:"dec03",modalPerson:null,outcomeFilter:null,tlSched:false,chartSort:"reduction",chartFilter:"all"};
+let state={view:"timeline",status:null,q:"",personCat:"all",personSort:"cases",judgeCat:"all",err:null,stale:false,dataset:"dec03",modalPerson:null,modalCase:null,outcomeFilter:null,tlSched:false,chartSort:"reduction",chartFilter:"all"};
 let initRoute=null;
 try{const v=localStorage.getItem("ins-view");if(v&&VIEWS.includes(v))state.view=v}catch(e){}
 try{
@@ -264,6 +264,11 @@ function renderCaseNoTracker(allCases){
   </section>`;
 }
 function openCaseNoTracker(){
+  // 사건 상세 모달의 [사건번호 미확인] 에서도 이어지도록, 열린 모달은 먼저 닫는다.
+  if(state.modalPerson||state.modalCase){
+    state.modalPerson=null;state.modalCase=null;
+    ["person-dialog","case-dialog"].forEach(id=>{const d=document.getElementById(id);if(d&&d.open)d.close()});
+  }
   state.view="cases";
   try{localStorage.setItem("ins-view",state.view)}catch(e){}
   caseNoTrackerOpen=true;
@@ -352,15 +357,19 @@ function renderInsights(cases){
 function currentHash(){
   if(state.dataset==="impeachment")return "#impeachment";
   if(state.modalPerson)return "#"+state.dataset+"/person/"+state.modalPerson;
+  // 사건 상세 모달도 해시 라우트를 그대로 쓴다(#기록부/case/ID) — 기존 사건 딥링크가 모달을 연다.
+  if(state.modalCase)return "#"+state.dataset+"/case/"+state.modalCase;
   return "#"+state.dataset+"/"+state.view;
 }
 // 현재 state 에 맞는 URL(쿼리 파라미터 + 해시)로 URL을 갱신한다.
 // 필터 상태는 쿼리 파라미터에 담고(링크 공유·새로고침 유지), 해시는 라우트만 맡는다.
 function updateURL(push){
   const url=buildQueryString(state)+currentHash();
+  const modal=state.modalPerson?"person":state.modalCase?"case":null;
+  const id=state.modalPerson||state.modalCase||null;
   try{
-    if(push&&history.pushState)history.pushState({modal:state.modalPerson?"person":null,id:state.modalPerson||null,dataset:state.dataset},"",url);
-    else if(history.replaceState)history.replaceState(null,"",url);
+    if(push&&history.pushState)history.pushState({modal,id,dataset:state.dataset},"",url);
+    else if(history.replaceState)history.replaceState({modal,id,dataset:state.dataset},"",url);
   }catch(e){
     // file:// 로 연 오프라인 사본에서는 pushState 가 막힌다 — 해시만 갱신한다.
     try{location.hash=currentHash()}catch(e2){}
@@ -379,6 +388,8 @@ function syncQueryURL(){
 // 최초 진입(applyInitRoute)과 이미 열린 화면의 해시 변경(applyRoute)이 이 한 곳을 함께 쓴다.
 // (예전에는 최초 진입만 탭을 바꿔서, 이미 열린 화면에서 해시만 바뀌면 숨은 뷰에서 카드를 찾다 실패했다)
 function followTarget(t){
+  // 사건 딥링크는 사건 상세 모달을 연다(사건별 탭을 깔고).
+  if(t.targetType==="case"){openCaseRoute(t.targetId);return}
   const view=targetViewOf(t.targetType);
   const cardId=targetCardIdOf(t.targetType,t.targetId);
   if(!view||!cardId)return;
@@ -393,7 +404,13 @@ function followTarget(t){
   syncQueryURL();
   render();
   focusCard(cardId);
-  if(t.targetType==="case")syncCaseMetaTitle(t.targetId);
+}
+// 사건 딥링크(#기록부/case/ID): 사건별 탭을 깔고 사건 상세 모달을 연다.
+// 예전에는 해당 카드로 스크롤·강조했는데, 이제 카드 자체가 요약이라 정보가 모달에 있다.
+function openCaseRoute(caseId){
+  if(state.view!=="cases"){state.view="cases";try{localStorage.setItem("ins-view","cases")}catch(e){}}
+  render();
+  openCaseModal(caseId,{fromHistory:true});
 }
 // 해시 라우트의 사건·재판부 타깃을 따른다. 데이터를 기다리는 사이 다른 해시로 이동했으면 그 타깃은 버린다.
 function followHashTarget(r){
@@ -410,20 +427,26 @@ function applyRoute(){
   try{Object.assign(state,parseQueryState(location.search))}catch(e){}
   const qEl=document.getElementById("q");
   if(qEl&&qEl.value!==state.q)qEl.value=state.q;
-  const modal=document.getElementById("person-dialog");
+  const personDlg=document.getElementById("person-dialog");
+  const caseDlg=document.getElementById("case-dialog");
   const isPersonRoute=!!(r&&r.targetType==="person");
+  const isCaseRoute=!!(r&&r.targetType==="case");
   if(r&&r.dataset&&r.dataset!==state.dataset){applyDataset(r.dataset,false,true);fetchRemote(r.dataset)}
-  if(isPersonRoute){
-    // 기록부를 바꿔 들어온 딥링크는 데이터가 도착한 뒤에 연다.
-    if(!(modal&&modal.open))whenDataReady(()=>{const m=document.getElementById("person-dialog");if(!(m&&m.open))openPersonModal(r.targetId,{fromHistory:true})});
-  }else if(modal&&modal.open){
-    closePersonModal(true);
-  }
+  // 모달은 한 번에 하나: 이 라우트가 가리키지 않는 모달은 닫는다.
+  if(!isPersonRoute&&personDlg&&personDlg.open)closePersonModal(true);
+  if(!isCaseRoute&&caseDlg&&caseDlg.open)closeCaseModal(true);
   if(r&&r.view&&r.view!==state.view){state.view=r.view;try{localStorage.setItem("ins-view",r.view)}catch(e){}}
   if(r&&r.legacy)replaceHash();
   render();
-  // 사건·재판부 딥링크는 대상 탭 전환까지 함께 해야 하므로 followTarget 이 담당한다(사람은 위에서 모달로 처리).
-  if(r&&r.targetType&&r.targetType!=="person")followHashTarget(r);
+  // 기록부를 바꿔 들어온 딥링크는 데이터가 도착한 뒤에 연다.
+  if(isPersonRoute&&!(personDlg&&personDlg.open)){
+    whenDataReady(()=>{const m=document.getElementById("person-dialog");if(!(m&&m.open))openPersonModal(r.targetId,{fromHistory:true})});
+  }
+  if(isCaseRoute&&(!(caseDlg&&caseDlg.open)||state.modalCase!==r.targetId)){
+    whenDataReady(()=>{const m=document.getElementById("case-dialog");if(!(m&&m.open)||state.modalCase!==r.targetId)openCaseRoute(r.targetId)});
+  }
+  // 재판부 딥링크는 대상 탭 전환까지 함께 해야 하므로 followTarget 이 담당한다(사람·사건은 위에서 모달로 처리).
+  if(r&&r.targetType==="panel")followHashTarget(r);
 }
 window.addEventListener("popstate",applyRoute);
 // 주소창에서 해시를 직접 고친 경우(popstate와 함께/단독으로 발화) — applyRoute는 멱등하므로 중복 실행 무해
@@ -478,21 +501,35 @@ function renderTimeline(cases){
         <div class="m"><button type="button" class="judge-link" onclick="goToPanel('${esc(r.court)}')" title="[재판부] 탭에서 이 재판부 카드 열기">${hl(r.court)}</button>${judgeLine(r)?` · <button type="button" class="judge-link" onclick="goToPanel('${esc(r.court)}')" title="[재판부] 탭에서 이 재판부 카드 열기">${hl(judgeLine(r))}</button>`:""}${r.caseNo?` · ${caseNoHTML(r)}`:""}</div>
         <div class="m">${links(r)}</div></div></article>`}).join("")}</div></section>`}).join("")}</div>`;
 }
+// ===== 사건 카드(요약 모드) =====
+// 카드에는 사건명·상태·피고인/혐의와 심급별 요약만 둔다:
+//  심급·날짜 / 판결 제목 / 피고인별 형량·결과 칩 / 핵심 요약 2~3줄(3줄 클램프)
+// 판결 요지·양형 이유, 재판부·판사·사건번호·출처, 사건 설명(note), 긴 전문은 사건 상세 모달(openCaseModal)로 넘긴다.
+function sentChipsHTML(r){
+  if(!r.sentences||!r.sentences.length)return "";
+  const resultTxt=String(r.result||"");
+  // 판결 제목에 이미 같은 형량 문장이 있으면(단일 피고인) 칩을 한 번 더 붙이지 않는다.
+  const rows=r.sentences.filter(s=>r.sentences.length>1||!resultTxt.includes(String(s.sentence||"")));
+  if(!rows.length)return "";
+  const sorted=[...rows].sort((a,b)=>(a.outcome==="무죄")-(b.outcome==="무죄"));
+  return `<ul class="sent-chips">${sorted.map(s=>`<li class="sent-chip${s.outcome==="무죄"?" acq":""}"><span class="who">${hl(s.person?.name||s.personId)}</span><span class="what">${hl(s.sentence)}</span></li>`).join("")}</ul>`;
+}
+function caseStageHTML(lv,c){
+  const r=c.rulings.find(x=>x.level===lv);
+  if(!r)return `<div class="stage empty"><div class="lbl"><span>${LV[lv]}</span></div><span class="stage-none">아직 해당 없음</span></div>`;
+  const pend=r.kind==="pending";
+  return `<div class="stage"><div class="lbl"><span>${LV[lv]}${pend?" · 진행":""}</span><span class="mono">${fmt(r.date)}</span></div>
+    <div class="stage-title">${resultHTML(r)}</div>
+    ${sentChipsHTML(r)}
+    ${r.summary?`<div class="stage-sum" title="${esc(r.summary)}">${hl(r.summary)}</div>`:""}</div>`;
+}
 function renderCases(cases,allCases){
   if(!cases.length)return renderCaseNoTracker(allCases||cases)+empty();
   return renderCaseNoTracker(allCases||cases)+`<div class="cases">${cases.map(c=>{const st=STATUS[c.status]||STATUS.sched;
-    const stages=[1,2,3].map(lv=>{const r=c.rulings.find(x=>x.level===lv);
-      if(!r)return `<div class="stage empty"><div class="lbl"><span>${LV[lv]}</span></div>아직 해당 없음</div>`;
-      return `<div class="stage"><div class="lbl"><span>${LV[lv]}${r.kind==="pending"?" · 진행":""}</span><span class="mono">${fmt(r.date)}</span></div>
-        <div class="res">${resultHTML(r)}${r.summary?`<small>${hl(r.summary)}</small>`:""}</div>
-        ${r.sentences.length>1?sentList(r):""}
-        ${quoteHTML(r,{compact:true})}
-        <dl><dt>재판부</dt><dd><button type="button" class="judge-link" onclick="goToPanel('${esc(r.court)}')" title="[재판부] 탭에서 이 재판부 카드 열기">${hl(r.court)}</button></dd>${judgeLine(r)?`<dt>판사</dt><dd><button type="button" class="judge-link" onclick="goToPanel('${esc(r.court)}')" title="[재판부] 탭에서 이 재판부 카드 열기">${hl(judgeLine(r))}</button></dd>`:""}
-        <dt>사건번호</dt><dd class="mono">${r.caseNo?caseNoHTML(r):`<button type="button" class="caseno-missing" onclick="openCaseNoTracker()" title="사건번호가 아직 보도에 확인되지 않았습니다 — 추적 목록에서 확인">사건번호 미확인</button>`}</dd>${r.requested?`<dt>구형</dt><dd>${hl(r.requested)}</dd>`:""}</dl>
-        <div class="links">${links(r)}</div></div>`}).join("");
-    return `<article class="case" id="case-${esc(c.id)}"><div class="case-h"><div class="top"><h3>${hl(c.title)}</h3><div class="top-right"><span class="pill ${st.cls}">${st.label}</span><button type="button" class="share-btn" onclick="copyDeepLink('case','${esc(c.id)}')" title="사건 링크 복사" aria-label="${esc(c.title)} 사건 링크 복사">🔗</button></div></div>
+    return `<article class="case case-card" id="case-${esc(c.id)}" data-case-open="${esc(c.id)}" aria-label="${esc(c.title)} 사건 상세">
+      <div class="case-h"><div class="top"><h3>${hl(c.title)}</h3><div class="top-right"><span class="pill ${st.cls}">${st.label}</span><button type="button" class="share-btn" onclick="copyDeepLink('case','${esc(c.id)}')" title="사건 링크 복사" aria-label="${esc(c.title)} 사건 링크 복사">🔗</button><button type="button" class="detail-btn" onclick="openCaseModal('${esc(c.id)}')" aria-label="${esc(c.title)} 사건 상세 보기">상세 보기 ↗</button></div></div>
       <div class="who">피고인 ${hl(c.defendants.map(d=>d.name).join(", "))}</div><div class="who">혐의 ${hl(c.charge)}</div></div>
-      <div class="rail">${stages}</div>${c.note?`<div class="case-n">${hl(c.note)}</div>`:""}</article>`}).join("")}</div>`;
+      <div class="rail">${[1,2,3].map(lv=>caseStageHTML(lv,c)).join("")}</div></article>`}).join("")}</div>`;
 }
 
 // 인물사전 렌더링 (카테고리는 데이터셋별 정의)
@@ -656,13 +693,103 @@ function focusCard(id){
 }
 
 function goToCase(caseId){
+  // 사건 이름(인물사전·재판부·형량비교·사건번호 추적 목록)을 누르면 사건별 뷰 위에 사건 상세 모달을 연다.
   state.view="cases";
   try{localStorage.setItem("ins-view","cases")}catch(e){}
   render();
-  // 딥링크 해시(#기록부/사건/ID)는 유지하고 검색·필터 쿼리 파라미터만 함께 남긴다.
-  if(history.replaceState)history.replaceState(null,"",buildQueryString(state)+"#"+state.dataset+"/case/"+caseId);
-  focusCard("case-"+caseId);
+  openCaseModal(caseId);
+}
+
+// ===== 사건 상세 모달 (#case-dialog) =====
+// 요약 카드에서 빠진 것(사건 설명·심급별 전문 요약·판결 요지·재판부·판사·사건번호·출처)을 모두 여기서 보여 준다.
+// 모달 안의 피고인 이름은 인물 모달로, 재판부는 재판부 탭으로 이어진다.
+function sentListModal(r){
+  if(!r.sentences.length)return "";
+  const s=[...r.sentences].sort((a,b)=>(a.outcome==="무죄")-(b.outcome==="무죄"));
+  return `<ul class="sents cm-sents">${s.map(x=>`
+    <li class="sent-item">
+      <button type="button" class="sent-person-btn" onclick="openPersonFromCase('${esc(x.personId)}')" title="${esc(x.person?.name||x.personId)} 인물 상세 프로필 열기">${hl(x.person?.name||x.personId)} ↗</button>
+      <span class="sent-result ${x.outcome==='무죄'?'acq':''}">${hl(x.sentence)}</span>
+      ${x.requested?`<span class="sent-rq">(구형 ${hl(x.requested)})</span>`:""}
+    </li>`).join("")}</ul>`;
+}
+function caseModalRulingHTML(r){
+  const pend=r.kind==="pending";
+  const stCls=pend?"st-sched":r.level===3?"st-final":r.level===2?"st-app":"st-trial";
+  const judge=judgeLine(r);
+  const court=r.court?`<button type="button" class="judge-link" onclick="goToPanel('${esc(r.court)}')" title="[재판부] 탭에서 이 재판부 카드 열기">${hl(r.court)}</button>`:"";
+  return `<article class="cm-ruling" id="cm-${esc(r.id)}">
+    <div class="cm-h"><span class="pill ${stCls}">${LV[r.level]}${pend?" · 진행":""}</span><span class="cm-date mono">${fmt(r.date)}</span></div>
+    ${r.result?`<div class="cm-title">${resultHTML(r)}</div>`:""}
+    ${sentListModal(r)}
+    ${!r.sentences.length&&r.requested?`<div class="cm-rq">(구형 ${hl(r.requested)})</div>`:""}
+    ${r.summary?`<div class="cm-sum">${hl(r.summary)}</div>`:""}
+    ${quoteHTML(r)}
+    <dl class="cm-meta">
+      ${court?`<dt>재판부</dt><dd>${court}${judge?` · <button type="button" class="judge-link" onclick="goToPanel('${esc(r.court)}')" title="[재판부] 탭에서 이 재판부 카드 열기">${hl(judge)}</button>`:""}</dd>`:""}
+      <dt>사건번호</dt><dd class="mono">${r.caseNo?caseNoHTML(r):`<button type="button" class="caseno-missing" onclick="openCaseNoTracker()" title="사건번호가 아직 보도에 확인되지 않았습니다 — 추적 목록에서 확인">사건번호 미확인</button>`}</dd>
+      ${r.sentences.length&&r.requested?`<dt>구형</dt><dd>${hl(r.requested)}</dd>`:""}
+    </dl>
+    ${(r.sources||[]).length?`<div class="cm-links">${links(r)}</div>`:""}
+  </article>`;
+}
+function caseModalHTML(c){
+  const st=STATUS[c.status]||STATUS.sched;
+  return `<div class="modal-header">
+    <div class="modal-person-text">
+      <h2 id="modal-case-name">${hl(c.title)} <span class="pill ${st.cls}">${st.label}</span></h2>
+      <div class="sub">피고인 ${hl(c.defendants.map(d=>d.name).join(", "))}</div>
+      <div class="sub">혐의 ${hl(c.charge)}</div>
+    </div>
+    <div class="modal-h-actions">
+      <button type="button" class="modal-close" onclick="closeCaseModal()" aria-label="닫기">✕</button>
+      <button type="button" class="copy-link-btn" onclick="copyDeepLink('case','${esc(c.id)}')" title="이 사건의 딥링크 복사" aria-label="이 사건의 링크 복사">🔗 사건 링크 복사</button>
+    </div>
+  </div>
+  <div class="modal-body cm-body">
+    ${c.note?`<div class="modal-section"><h4>사건 설명</h4><p class="cm-note">${hl(c.note)}</p></div>`:""}
+    <div class="modal-section">
+      <h4>심급별 판결 (${c.rulings.length}건)</h4>
+      ${c.rulings.length?`<div class="cm-rulings">${c.rulings.map(caseModalRulingHTML).join("")}</div>`:`<p class="cm-rq">아직 등록된 판결이 없습니다.</p>`}
+    </div>
+  </div>`;
+}
+function openCaseModal(caseId,opts){
+  opts=opts||{};
+  if(!(store.cases||{})[caseId])return;
+  const c=model().cases.find(x=>x.id===caseId);
+  if(!c)return;
+  const dlg=document.getElementById("case-dialog"),content=document.getElementById("case-modal-content");
+  if(!dlg||!content)return;
+  // 모달은 한 번에 하나: 인물 모달이 떠 있으면 닫고 사건 상세로 넘어간다.
+  if(state.modalPerson){state.modalPerson=null;const pd=document.getElementById("person-dialog");if(pd&&pd.open)pd.close()}
+  content.innerHTML=caseModalHTML(c);
+  if(!dlg.open)dlg.showModal();
+  state.modalCase=caseId;
   syncCaseMetaTitle(caseId);
+  if(!opts.fromHistory){trackEvent('case_view',{caseId,dataset:state.dataset});updateURL(true)}
+  // 다른 사건으로 바꿔 열 때 본문 스크롤을 맨 위로 되돌린다.
+  const body=content.querySelector(".modal-body");
+  if(body&&body.scrollTo)try{body.scrollTo(0,0)}catch(e){}
+}
+function closeCaseModal(fromPop){
+  const wasId=state.modalCase;
+  state.modalCase=null;
+  updateMetaTitle((DATASETS[state.dataset]||{}).title);
+  const dlg=document.getElementById("case-dialog");
+  if(dlg&&dlg.open)dlg.close();
+  // 닫기 경로(Esc·배경 클릭·✕)에서 현재 URL이 사건 딥링크면 뷰 해시로 되돌린다.
+  if(!fromPop&&wasId){
+    const r=parseHash(location.hash);
+    if((history.state&&history.state.modal==="case")||(r&&r.targetType==="case"))replaceHash();
+  }
+}
+// 사건 상세 모달의 피고인 이름 → 인물 상세 모달. 뒤로 가기로 사건 상세에 다시 돌아온다.
+function openPersonFromCase(personId){
+  state.modalCase=null;
+  const dlg=document.getElementById("case-dialog");
+  if(dlg&&dlg.open)dlg.close();
+  openPersonModal(personId);
 }
 
 function openPersonModal(personId,opts){
@@ -721,7 +848,7 @@ function openPersonModal(personId,opts){
             return `<div class="modal-case">
               <div class="modal-case-title">
                 <span>${hl(c.title)}</span>
-                <span class="pill ${st.cls}">${st.label}</span>
+                <span style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="pill ${st.cls}">${st.label}</span><button type="button" class="modal-case-jump" onclick="openCaseModal('${esc(c.id)}')" title="사건 상세 모달 열기">사건 상세 ↗</button></span>
               </div>
               <div style="font-size:13px;color:var(--muted)">혐의: ${hl(c.charge)}</div>
               <div style="display:grid;gap:6px;margin-top:6px;border-top:1px dashed var(--line);padding-top:6px">
@@ -774,6 +901,17 @@ document.getElementById("person-dialog").addEventListener("close",()=>{
 
 document.getElementById("person-dialog").addEventListener("click",e=>{
   if(e.target===document.getElementById("person-dialog"))closePersonModal();
+});
+
+// 사건 상세 모달도 같은 규칙: Esc 등 dialog 기본 닫힘과 배경 클릭을 같은 경로로 처리한다.
+document.getElementById("case-dialog").addEventListener("close",()=>{
+  if(!state.modalCase)return;
+  state.modalCase=null;
+  updateMetaTitle((DATASETS[state.dataset]||{}).title);
+  if(history.state&&history.state.modal==="case")replaceHash();
+});
+document.getElementById("case-dialog").addEventListener("click",e=>{
+  if(e.target===document.getElementById("case-dialog"))closeCaseModal();
 });
 
 function empty(){
@@ -852,6 +990,18 @@ function render(){
   }
   const list=filterCases(cases);
   view.innerHTML=state.view==="timeline"?renderTimeline(list):state.view==="cases"?renderCases(list,cases):state.view==="charts"?renderCharts(cases.filter(c=>!state.status||c.status===state.status)):renderPeople(cases.filter(c=>!state.status||c.status===state.status),P);
+
+  // 사건 카드는 어디를 눌러도 상세 모달이 열린다.
+  // 카드 안의 링크·버튼(공유·상세 보기·사건번호)은 각자 동작만 하도록 클릭 대상에서 뺐다(중복 트리거 방지).
+  if(state.view==="cases"){
+    view.querySelectorAll("[data-case-open]").forEach(card=>{
+      card.addEventListener("click",e=>{
+        const t=e.target;
+        if(t&&t.closest&&t.closest("a,button,input,select,label,summary"))return;
+        openCaseModal(card.dataset.caseOpen);
+      });
+    });
+  }
 
   if(state.view==="charts"){
     document.querySelectorAll("[data-csort]").forEach(b=>b.onclick=()=>{state.chartSort=b.dataset.csort;pushURL();render()});
@@ -1440,6 +1590,11 @@ function renderJudges(cases){
 
 // 타임라인·사건별 뷰의 재판부 텍스트 클릭 → [재판부] 탭의 해당 카드로 이동·하이라이트
 function goToPanel(court){
+  // 모달 안의 재판부 링크에서도 이어지도록, 열린 모달은 먼저 닫고 탭으로 넘어간다.
+  if(state.modalPerson||state.modalCase){
+    state.modalPerson=null;state.modalCase=null;
+    ["person-dialog","case-dialog"].forEach(id=>{const d=document.getElementById(id);if(d&&d.open)d.close()});
+  }
   state.view="judges";
   state.judgeCat="all";
   state.q="";document.getElementById("q").value="";
@@ -1474,11 +1629,13 @@ function copyText(text){
   legacyCopy(text,ok);
 }
 // HTTPS 제한 환경 폴백: 숨은 textarea + execCommand
+// 모달(dialog)이 떠 있으면 그 안에 붙인다 — 모달 배경은 inert 라 바깥 textarea 는 선택·복사되지 않는다.
 function legacyCopy(text,ok){
   try{
     const ta=document.createElement("textarea");
     ta.value=text;ta.setAttribute("readonly","");ta.style.position="fixed";ta.style.opacity="0";
-    document.body.appendChild(ta);ta.select();document.execCommand("copy");document.body.removeChild(ta);
+    const host=document.querySelector("dialog[open]")||document.body;
+    host.appendChild(ta);ta.select();document.execCommand("copy");host.removeChild(ta);
   }catch(e){}
   ok();
 }
@@ -1529,7 +1686,8 @@ function applyDataset(ds,reset,skipURL){
   const conf=DATASETS[ds]||{};
   REMOTE.error=null;REMOTE.loading=!!conf.file&&!dataReady();
   setLoadError(null);
-  if(reset){state.status=null;state.q="";document.getElementById("q").value="";state.personCat="all";state.judgeCat="all";state.outcomeFilter=null;state.tlSched=false;graphState.hiddenCats.clear();hideGraphCard();IMP.status=null;IMP.party="all";IMP.group=null}
+  if(reset){state.status=null;state.q="";document.getElementById("q").value="";state.personCat="all";state.judgeCat="all";state.outcomeFilter=null;state.tlSched=false;graphState.hiddenCats.clear();hideGraphCard();IMP.status=null;IMP.party="all";IMP.group=null;state.modalPerson=null;state.modalCase=null;
+    ["person-dialog","case-dialog"].forEach(id=>{const d=document.getElementById(id);if(d&&d.open)d.close()})}
   try{localStorage.setItem("trials-dataset",ds)}catch(e){}
   if(!skipURL)replaceHash();
   if(prevDs!==ds)trackEvent('dataset_change',{dataset:ds});
@@ -1977,6 +2135,7 @@ function updateMetaTitle(title){
   }catch(e){}
 }
 function syncCaseMetaTitle(caseId){
+  // 사건 상세 모달과 이 함수를 같은 규칙으로 맞춘다(사건 제목 — 기록부 제목).
   const c=(store.cases||{})[caseId];
   if(c)updateMetaTitle(c.title+" — "+(DATASETS[state.dataset]||{}).title);
 }
@@ -2092,6 +2251,7 @@ function applyInitRoute(){
   if(!initRoute||!initRoute.targetType)return;
   const t=initRoute;initRoute=null;
   if(t.targetType==="person")whenDataReady(()=>openPersonModal(t.targetId,{fromHistory:true}));
+  else if(t.targetType==="case")whenDataReady(()=>openCaseRoute(t.targetId));
   else followHashTarget(t);
 }
 applyInitRoute();

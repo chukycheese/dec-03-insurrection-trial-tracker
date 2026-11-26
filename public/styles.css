@@ -141,24 +141,35 @@ h1{font-family:var(--f-display);font-weight:700;font-size:clamp(30px,6vw,46px);l
 .sent-result.acq{color:var(--acq)}
 .sent-rq{color:var(--muted);font-size:12px;margin-left:2px}
 
-/* cases */
+/* cases — 사건 카드는 요약만 두고 전문은 사건 상세 모달(#case-dialog)로 넘긴다 */
 .cases{display:grid;gap:16px}
 .case{background:var(--surface);border:1px solid var(--line);display:grid}
+.case-card{cursor:pointer;transition:border-color .15s,box-shadow .15s}
+.case-card:hover{border-color:var(--accent);box-shadow:0 2px 10px rgba(0,0,0,.06)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .case-card:hover{box-shadow:0 2px 12px rgba(0,0,0,.45)}}
+:root[data-theme="dark"] .case-card:hover{box-shadow:0 2px 12px rgba(0,0,0,.45)}
 .case-h{padding:16px 18px;display:grid;gap:6px;border-bottom:1px solid var(--line)}
 .case-h .top{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center}
 .case-h h3{font-family:var(--f-display);font-size:19px;margin:0;text-wrap:balance}
 .case-h .who{font-size:13.5px;color:var(--muted)}
+.case-h .top-right{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.detail-btn{all:unset;cursor:pointer;font-size:12.5px;font-weight:600;color:var(--accent);white-space:nowrap;padding:6px 2px;min-height:32px;display:inline-flex;align-items:center}
+.detail-btn:hover{text-decoration:underline}
 .rail{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
-.stage{padding:14px 18px;display:grid;gap:6px;align-content:start;border-right:1px solid var(--line);min-width:0}
+.stage{padding:14px 18px;display:grid;gap:5px;align-content:start;border-right:1px solid var(--line);min-width:0}
 .stage:last-child{border-right:0}
 .stage .lbl{display:flex;justify-content:space-between;gap:8px;font-size:12px;font-weight:600;letter-spacing:.04em;color:var(--muted)}
-.stage .res{font-size:14.5px;font-weight:600}
-.stage .res small{display:block;font-weight:400;font-size:13px;color:var(--ink);margin-top:2px}
-.stage dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:12.5px}
-.stage dt{color:var(--muted)} .stage dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.stage-title{font-size:14.5px;font-weight:600;line-height:1.45}
+/* 핵심 요약: 카드에서는 3줄까지만 보여 주고, 전문은 사건 상세 모달에서 읽는다 */
+.stage-sum{font-size:12.5px;line-height:1.6;color:var(--muted);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.stage-none{font-size:13px;color:var(--muted)}
 .stage.empty{color:var(--muted);font-size:13px}
-.stage .links{display:flex;flex-wrap:wrap;gap:10px;font-size:12.5px}
-.case-n{padding:10px 18px;font-size:12.5px;color:var(--muted);border-top:1px dashed var(--line)}
+/* 피고인별 형량·결과 칩 */
+.sent-chips{list-style:none;margin:3px 0 0;padding:0;display:grid;gap:3px}
+.sent-chip{display:flex;gap:6px;align-items:baseline;font-size:12.5px;line-height:1.5;background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:2px 7px;min-width:0}
+.sent-chip .who{font-weight:700;flex:none;color:var(--ink)}
+.sent-chip .what{color:var(--ink);font-weight:600;overflow-wrap:anywhere;min-width:0}
+.sent-chip.acq .what{color:var(--acq)}
 .note{font-size:13px;color:var(--muted);border-top:1px solid var(--line);padding-top:18px;display:grid;gap:8px;max-width:80ch}
 .note p{margin:0}
 .empty-state{padding:30px;text-align:center;color:var(--muted);background:var(--surface);border:1px dashed var(--line)}
@@ -215,9 +226,10 @@ h1{font-family:var(--f-display);font-weight:700;font-size:clamp(30px,6vw,46px);l
 .btn-open-modal{all:unset;cursor:pointer;font-size:12.5px;color:var(--accent);font-weight:600;display:inline-flex;align-items:center;gap:4px}
 .btn-open-modal:hover{text-decoration:underline}
 
-/* 모달 다이얼로그 */
-dialog#person-dialog{border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);padding:0;max-width:680px;width:92vw;box-shadow:0 16px 40px rgba(0,0,0,0.3);position:fixed;inset:0;margin:auto}
-dialog#person-dialog::backdrop{background:rgba(0,0,0,0.55);backdrop-filter:blur(3px)}
+/* 모달 다이얼로그 (인물 #person-dialog · 사건 #case-dialog 공통 스타일) */
+dialog#person-dialog,dialog#case-dialog{border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);padding:0;max-width:680px;width:92vw;box-shadow:0 16px 40px rgba(0,0,0,0.3);position:fixed;inset:0;margin:auto}
+dialog#case-dialog{max-width:760px;width:min(94vw,760px)}
+dialog#person-dialog::backdrop,dialog#case-dialog::backdrop{background:rgba(0,0,0,0.55);backdrop-filter:blur(3px)}
 .modal-header{padding:18px 24px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
 .modal-person{display:flex;gap:16px;align-items:flex-start;min-width:0}
 .modal-person-text{min-width:0}
@@ -240,6 +252,28 @@ dialog#person-dialog::backdrop{background:rgba(0,0,0,0.55);backdrop-filter:blur(
 .ruling-sent{display:flex;gap:6px;align-items:center}
 .sent-badge{font-weight:700;color:var(--ink)}
 .sent-badge.acq{color:var(--acq)}
+
+/* 사건 상세 모달: 사건 설명·심급별 전문·판결 요지·재판부·사건번호·출처 */
+.modal-h-actions{display:grid;gap:8px;justify-items:end;flex:none}
+.cm-body{gap:20px}
+.cm-note{margin:0;font-size:13.5px;line-height:1.75;color:var(--ink);background:var(--bg);border-left:3px solid var(--accent);border-radius:0 4px 4px 0;padding:10px 12px;text-wrap:pretty}
+.cm-rulings{display:grid;gap:14px;min-width:0}
+.cm-ruling{border:1px solid var(--line);border-radius:6px;padding:12px 14px;display:grid;gap:7px;background:var(--surface);min-width:0}
+.cm-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.cm-date{font-size:12px;color:var(--muted)}
+.cm-title{font-size:15px;font-weight:600;line-height:1.5}
+.cm-sum{font-size:13.5px;line-height:1.72;color:var(--ink);text-wrap:pretty}
+.cm-rq{font-size:12.5px;color:var(--muted)}
+.cm-meta{margin:0;display:grid;grid-template-columns:auto 1fr;gap:3px 10px;font-size:12.5px;min-width:0}
+.cm-meta dt{color:var(--muted)}
+.cm-meta dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.cm-links{display:flex;flex-wrap:wrap;gap:10px;font-size:12.5px}
+.cm-sents{background:var(--surface)}
+.cm-sents .sent-item{padding:1px 0}
+.sent-person-btn{all:unset;cursor:pointer;font-weight:700;color:var(--accent);background:var(--bg);border:1px solid var(--line);padding:1px 6px;border-radius:3px;font-size:12px;letter-spacing:-0.01em}
+.sent-person-btn:hover{border-color:var(--accent);text-decoration:underline}
+.modal-case-jump{all:unset;cursor:pointer;color:var(--accent);font-weight:600;font-size:12.5px}
+.modal-case-jump:hover{text-decoration:underline}
 
 /* 판결 요지·양형 이유 인용구 카드 */
 .ruling-quote{margin:8px 0 2px;padding:11px 14px 10px;background:var(--cat-bg);border-left:3px solid var(--accent);border-radius:0 6px 6px 0;display:grid;gap:6px;position:relative;overflow:hidden}
@@ -645,8 +679,21 @@ body.graph-fs-open{overflow:hidden}
   .sents{padding:6px 8px;font-size:12.5px}
   .case-h{padding:14px 15px}
   .case-h h3{font-size:18px}
+  .case-h .top-right{gap:6px}
   .stage{padding:12px 15px}
-  .case-n{padding:9px 15px}
+  .detail-btn{min-height:34px;font-size:13px;padding:6px 0}
+  /* 사건 상세 모달: 모바일에서는 본문 여백을 줄이고 제목 크기를 낮춘다 */
+  dialog#case-dialog{width:96vw}
+  dialog#case-dialog .modal-header{padding:14px 16px;gap:8px}
+  dialog#case-dialog .modal-body{padding:14px 16px;max-height:72vh}
+  .modal-header h2{font-size:20px}
+  .modal-header .sub{margin-top:2px;font-size:13px}
+  .cm-ruling{padding:11px 12px}
+  .cm-note{font-size:13px;padding:9px 11px}
+  .cm-title{font-size:14.5px}
+  .cm-sum{font-size:13px;line-height:1.7}
+  .modal-h-actions{justify-items:end}
+  .sent-person-btn{min-height:28px;padding:3px 8px;font-size:12.5px}
   .month h2{font-size:18px}
   .dict-nav{gap:10px}
   .person{padding:15px 16px}
