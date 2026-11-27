@@ -111,7 +111,7 @@
         "leejh"
       ]
     },
-    "gwanjeo": {
+    "residence": {
       "order": 11,
       "title": "김건희·윤한홍 대통령 관저 이전 부당개입",
       "charge": "특가법상 알선수재(김건희), 직권남용 권리행사방해, 건설산업기본법 위반, 청탁금지법·조세범처벌법 위반, 국회증언감정법 위반(위증, 김오진·김태영) 등",
@@ -125,7 +125,7 @@
         "kimoj"
       ]
     },
-    "gwanjeo-kimoj": {
+    "residence-kimoj": {
       "order": 12,
       "title": "김오진·황승호·김태영 대통령 관저 이전 특혜 — 무자격 업체 공사·허위 준공검사",
       "charge": "직권남용 권리행사방해, 건설산업기본법 위반(건설사업자 명의대여), 허위공문서 작성·행사, 직무유기, 특경법상 사기, 감사원법 위반",
@@ -137,7 +137,7 @@
         "kimty"
       ]
     },
-    "gwanjeo-budget": {
+    "residence-budget": {
       "order": 13,
       "title": "김대기·이상민·윤재순·김오진 관저 이전 예산 불법 전용",
       "charge": "직권남용 권리행사방해, 허위공문서 작성·행사(김오진)",
@@ -982,8 +982,8 @@
       "requested": "",
       "judgeNote": "주심 이숙연"
     },
-    "gwanjeo-1": {
-      "caseId": "gwanjeo",
+    "residence-1": {
+      "caseId": "residence",
       "level": 1,
       "date": "2026-11-23",
       "kind": "pending",
@@ -1031,8 +1031,8 @@
       "caseNo": "",
       "judgeNote": "재판장 조형우"
     },
-    "gwanjeo-2": {
-      "caseId": "gwanjeo",
+    "residence-2": {
+      "caseId": "residence",
       "level": 1,
       "date": "2026-12-07",
       "kind": "pending",
@@ -1080,8 +1080,8 @@
       "caseNo": "",
       "judgeNote": "재판장 조형우"
     },
-    "gwanjeo-3": {
-      "caseId": "gwanjeo",
+    "residence-3": {
+      "caseId": "residence",
       "level": 1,
       "date": "2027-01-11",
       "kind": "pending",
@@ -1129,8 +1129,8 @@
       "caseNo": "",
       "judgeNote": "재판장 조형우"
     },
-    "gwanjeo-kimoj-1": {
-      "caseId": "gwanjeo-kimoj",
+    "residence-kimoj-1": {
+      "caseId": "residence-kimoj",
       "level": 1,
       "date": "2026-11-20",
       "kind": "ruling",
@@ -1171,8 +1171,8 @@
       "caseNo": "",
       "judgeNote": "재판장 이영선"
     },
-    "gwanjeo-budget-1": {
-      "caseId": "gwanjeo-budget",
+    "residence-budget-1": {
+      "caseId": "residence-budget",
       "level": 1,
       "date": "2026-11-27",
       "kind": "ruling",
@@ -1523,57 +1523,57 @@
       "sentence": "징역 4년 · 벌금 5,000만원 확정",
       "requested": ""
     },
-    "gwanjeo-kimoj-1-kimoj": {
-      "rulingId": "gwanjeo-kimoj-1",
-      "caseId": "gwanjeo-kimoj",
+    "residence-kimoj-1-kimoj": {
+      "rulingId": "residence-kimoj-1",
+      "caseId": "residence-kimoj",
       "personId": "kimoj",
       "outcome": "일부 유죄",
       "sentence": "징역 1년 6개월 · 집행유예 2년 · 사회봉사 160시간",
       "requested": "징역 5년"
     },
-    "gwanjeo-kimoj-1-hwangsh": {
-      "rulingId": "gwanjeo-kimoj-1",
-      "caseId": "gwanjeo-kimoj",
+    "residence-kimoj-1-hwangsh": {
+      "rulingId": "residence-kimoj-1",
+      "caseId": "residence-kimoj",
       "personId": "hwangsh",
       "outcome": "일부 유죄",
       "sentence": "징역 1년 6개월 · 집행유예 2년 · 사회봉사 160시간",
       "requested": "징역 5년"
     },
-    "gwanjeo-kimoj-1-kimty": {
-      "rulingId": "gwanjeo-kimoj-1",
-      "caseId": "gwanjeo-kimoj",
+    "residence-kimoj-1-kimty": {
+      "rulingId": "residence-kimoj-1",
+      "caseId": "residence-kimoj",
       "personId": "kimty",
       "outcome": "일부 유죄",
       "sentence": "벌금 1,000만원",
       "requested": "징역 3년"
     },
-    "gwanjeo-budget-1-kimdg": {
-      "rulingId": "gwanjeo-budget-1",
-      "caseId": "gwanjeo-budget",
+    "residence-budget-1-kimdg": {
+      "rulingId": "residence-budget-1",
+      "caseId": "residence-budget",
       "personId": "kimdg",
       "outcome": "일부 유죄",
       "sentence": "징역 2년 · 집행유예 3년",
       "requested": "징역 4년"
     },
-    "gwanjeo-budget-1-yoongs": {
-      "rulingId": "gwanjeo-budget-1",
-      "caseId": "gwanjeo-budget",
+    "residence-budget-1-yoongs": {
+      "rulingId": "residence-budget-1",
+      "caseId": "residence-budget",
       "personId": "yoongs",
       "outcome": "일부 유죄",
       "sentence": "징역 1년 · 집행유예 2년",
       "requested": "징역 2년 6개월"
     },
-    "gwanjeo-budget-1-kimoj": {
-      "rulingId": "gwanjeo-budget-1",
-      "caseId": "gwanjeo-budget",
+    "residence-budget-1-kimoj": {
+      "rulingId": "residence-budget-1",
+      "caseId": "residence-budget",
       "personId": "kimoj",
       "outcome": "일부 유죄",
       "sentence": "징역 1년 · 집행유예 2년",
       "requested": "징역 3년 6개월"
     },
-    "gwanjeo-budget-1-leesm": {
-      "rulingId": "gwanjeo-budget-1",
-      "caseId": "gwanjeo-budget",
+    "residence-budget-1-leesm": {
+      "rulingId": "residence-budget-1",
+      "caseId": "residence-budget",
       "personId": "leesm",
       "outcome": "무죄",
       "sentence": "무죄",
