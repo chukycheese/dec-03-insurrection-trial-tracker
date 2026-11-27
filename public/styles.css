@@ -131,6 +131,14 @@ h1{font-family:var(--f-display);font-weight:700;font-size:clamp(30px,6vw,46px);l
 .ev .t strong{font-size:15px}
 .ev .r{font-size:14px;display:flex;flex-wrap:wrap;align-items:center;gap:4px}
 .ev .m{font-size:12.5px;color:var(--muted)}
+/* 타임라인 카드(요약 모드): 카드 전체가 사건 상세 모달로 이어진다. 전문은 모달에서 읽는다. */
+.ev-card{cursor:pointer}
+.ev-card:hover{background:var(--bg)}
+.ev-card:hover .t strong{color:var(--accent)}
+/* 타임라인은 폭이 넓어 칩을 한 줄에 늘어놓지 않고 내용 폭대로 줄바꿈해 붙인다 */
+.ev-card .sent-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px}
+.ev-card .sent-chip{flex:0 1 auto;max-width:100%}
+.ev-foot{display:flex;justify-content:flex-end}
 .acq{color:var(--acq);font-weight:600}
 
 /* 피고인별 선고 리스트 (테이블형 배지 정렬) */
@@ -259,6 +267,8 @@ dialog#person-dialog::backdrop,dialog#case-dialog::backdrop{background:rgba(0,0,
 .cm-note{margin:0;font-size:13.5px;line-height:1.75;color:var(--ink);background:var(--bg);border-left:3px solid var(--accent);border-radius:0 4px 4px 0;padding:10px 12px;text-wrap:pretty}
 .cm-rulings{display:grid;gap:14px;min-width:0}
 .cm-ruling{border:1px solid var(--line);border-radius:6px;padding:12px 14px;display:grid;gap:7px;background:var(--surface);min-width:0}
+/* 타임라인 카드에서 들어온 심급을 잠시 강조(openCaseDetail) */
+.cm-ruling.cm-focus{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
 .cm-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .cm-date{font-size:12px;color:var(--muted)}
 .cm-title{font-size:15px;font-weight:600;line-height:1.5}

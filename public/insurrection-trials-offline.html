@@ -162,6 +162,14 @@ h1{font-family:var(--f-display);font-weight:700;font-size:clamp(30px,6vw,46px);l
 .ev .t strong{font-size:15px}
 .ev .r{font-size:14px;display:flex;flex-wrap:wrap;align-items:center;gap:4px}
 .ev .m{font-size:12.5px;color:var(--muted)}
+/* 타임라인 카드(요약 모드): 카드 전체가 사건 상세 모달로 이어진다. 전문은 모달에서 읽는다. */
+.ev-card{cursor:pointer}
+.ev-card:hover{background:var(--bg)}
+.ev-card:hover .t strong{color:var(--accent)}
+/* 타임라인은 폭이 넓어 칩을 한 줄에 늘어놓지 않고 내용 폭대로 줄바꿈해 붙인다 */
+.ev-card .sent-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px}
+.ev-card .sent-chip{flex:0 1 auto;max-width:100%}
+.ev-foot{display:flex;justify-content:flex-end}
 .acq{color:var(--acq);font-weight:600}
 
 /* 피고인별 선고 리스트 (테이블형 배지 정렬) */
@@ -290,6 +298,8 @@ dialog#person-dialog::backdrop,dialog#case-dialog::backdrop{background:rgba(0,0,
 .cm-note{margin:0;font-size:13.5px;line-height:1.75;color:var(--ink);background:var(--bg);border-left:3px solid var(--accent);border-radius:0 4px 4px 0;padding:10px 12px;text-wrap:pretty}
 .cm-rulings{display:grid;gap:14px;min-width:0}
 .cm-ruling{border:1px solid var(--line);border-radius:6px;padding:12px 14px;display:grid;gap:7px;background:var(--surface);min-width:0}
+/* 타임라인 카드에서 들어온 심급을 잠시 강조(openCaseDetail) */
+.cm-ruling.cm-focus{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
 .cm-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .cm-date{font-size:12px;color:var(--muted)}
 .cm-title{font-size:15px;font-weight:600;line-height:1.5}
@@ -858,10 +868,10 @@ mark.hl{background:#FFF1A8;color:inherit;padding:0 1px;border-radius:2px;box-dec
     <div class="export-dropdown" id="export-dropdown">
       <button type="button" class="export-btn" id="export-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="export-menu">📥 데이터 내보내기</button>
       <div class="export-menu" id="export-menu" role="menu" aria-label="내보내기 형식 선택" hidden>
-        <button type="button" role="menuitem" data-export="cases-csv" onclick="runExport('cases-csv')">사건 목록 다운로드 (CSV)</button>
-        <button type="button" role="menuitem" data-export="cases-json" onclick="runExport('cases-json')">사건 목록 다운로드 (JSON)</button>
-        <button type="button" role="menuitem" data-export="people-csv" onclick="runExport('people-csv')">인물 목록 다운로드 (CSV)</button>
-        <button type="button" role="menuitem" data-export="people-json" onclick="runExport('people-json')">인물 목록 다운로드 (JSON)</button>
+        <button type="button" role="menuitem" data-export="cases-csv" onclick="runExport('cases-csv')">사건 목록 내려받기 (스프레드시트)</button>
+        <button type="button" role="menuitem" data-export="cases-json" onclick="runExport('cases-json')">사건 목록 내려받기 (데이터 파일)</button>
+        <button type="button" role="menuitem" data-export="people-csv" onclick="runExport('people-csv')">인물 목록 내려받기 (스프레드시트)</button>
+        <button type="button" role="menuitem" data-export="people-json" onclick="runExport('people-json')">인물 목록 내려받기 (데이터 파일)</button>
       </div>
     </div>
   </div>
@@ -1520,7 +1530,7 @@ function renderCaseNoTracker(allCases){
   return `<section class="caseno-tracker" id="caseno-tracker">
     <div class="ct-head"><h3>사건번호 미확인 · 추적 목록 <span class="mono">${list.length}건</span></h3>
       <button type="button" class="lk-btn" data-ct-toggle aria-expanded="${caseNoTrackerOpen}">${caseNoTrackerOpen?"접기":"펼치기"}</button></div>
-    <p class="ct-lead">선고가 끝났지만 법원 사건번호가 아직 보도에 확인되지 않은 판결입니다. 사법정보공개포털에서 사건번호를 확인해 <code>public/*-data.json</code> 의 <code>rulings[].caseNo</code> 에 채워 넣으면 사건 카드·타임라인에 표시됩니다.
+    <p class="ct-lead">선고가 끝났지만 법원 사건번호가 아직 보도에 확인되지 않은 판결입니다. 사법정보공개포털에서 확인되는 대로 순차 반영됩니다.
       <a href="${PORTAL}" target="_blank" rel="noopener">사법정보공개포털 ↗</a></p>
     ${caseNoTrackerOpen?rows:""}
   </section>`;
@@ -1754,14 +1764,16 @@ function renderTimeline(cases){
       const tag = pend ? `<span class="pill st-sched">${LV[r.level]} · ${isUpcoming ? "예정" : "진행 중"}</span>` : `<span class="pill st-${k}">${LV[r.level]}</span>`;
       const upTxt = isUpcoming ? (String(r.result||"").includes("선고 예정") ? "선고 예정" : "공판 예정") : "";
       const upBadge = upTxt ? ` <span class="badge-upcoming">${upTxt}</span>` : "";
-      return `<article class="ev k-${k}"><div class="d">${fmt(r.date).slice(5)}</div><div class="b">
+      // 타임라인 카드도 사건별 탭과 같은 요약 모드로 그린다:
+      //  심급·날짜 / 사건명 / 판결 제목 / 피고인별 결과 칩 / 핵심 요약 3줄(클램프) / [상세 보기 ↗]
+      // 판결 요지·양형 이유, 재판부·판사·사건번호·출처, 긴 전문은 누르면 열리는 사건 상세 모달(openCaseDetail)로 넘긴다.
+      return `<article class="ev ev-card k-${k}" data-case-open="${esc(c.id)}" data-ruling-id="${esc(r.id)}" aria-label="${esc(c.title)} 사건 상세"><div class="d">${fmt(r.date).slice(5)}</div><div class="b">
         <div class="t">${tag} <strong>${hl(c.title)}</strong>${upBadge}</div>
         <div class="r">${resultHTML(r)}${r.requested&&!r.sentences.length?` <span class="m">(구형 ${hl(r.requested)})</span>`:""}</div>
-        ${r.sentences.length>1?sentList(r):""}
-        ${r.summary?`<div class="m">${hl(r.summary)}</div>`:""}
-        ${quoteHTML(r)}
-        <div class="m"><button type="button" class="judge-link" onclick="goToPanel('${esc(r.court)}')" title="[재판부] 탭에서 이 재판부 카드 열기">${hl(r.court)}</button>${judgeLine(r)?` · <button type="button" class="judge-link" onclick="goToPanel('${esc(r.court)}')" title="[재판부] 탭에서 이 재판부 카드 열기">${hl(judgeLine(r))}</button>`:""}${r.caseNo?` · ${caseNoHTML(r)}`:""}</div>
-        <div class="m">${links(r)}</div></div></article>`}).join("")}</div></section>`}).join("")}</div>`;
+        ${sentChipsHTML(r)}
+        ${r.summary?`<div class="stage-sum ev-sum">${hl(r.summary)}</div>`:""}
+        <div class="ev-foot"><button type="button" class="detail-btn" onclick="openCaseDetail('${esc(c.id)}','${esc(r.id)}')" aria-label="${esc(c.title)} 사건 상세 보기">상세 보기 ↗</button></div>
+      </div></article>`}).join("")}</div></section>`}).join("")}</div>`;
 }
 // ===== 사건 카드(요약 모드) =====
 // 카드에는 사건명·상태·피고인/혐의와 심급별 요약만 둔다:
@@ -1935,7 +1947,7 @@ function renderPeople(cases,P){
   }).join("");
 
   const hasPhotos=list.some(({person})=>Boolean(person.photo));
-  return headerHTML + `<div class="people">${cardsHTML}</div>` + (hasPhotos?`<p class="photo-note">프로필 사진은 위키미디어 공용·정부 기관 공개 이미지와 언론사 보도 사진(출처 표시)을 사용했습니다. 사진마다 두 출처 교차 확인 또는 군복·정복 명찰과 직책으로 본인을 확인했고, 개별 사진의 출처·라이선스·검증 근거는 각 인물의 상세 프로필과 public/assets/photos/CREDITS.md에서 확인할 수 있습니다.</p>`:"");
+  return headerHTML + `<div class="people">${cardsHTML}</div>` + (hasPhotos?`<p class="photo-note">프로필 사진은 위키미디어 공용·정부 기관 공개 이미지와 언론사 보도 사진(출처 표시)을 사용했습니다. 사진마다 두 출처 교차 확인 또는 군복·정복 명찰과 직책으로 본인을 확인했고, 개별 사진의 출처·라이선스·검증 근거는 각 인물의 상세 프로필에서 확인할 수 있습니다.</p>`:"");
 }
 
 // 카드 찾아 스크롤·하이라이트 (딥링크 진입·뷰 전환 공통)
@@ -2016,6 +2028,10 @@ function caseModalHTML(c){
     </div>
   </div>`;
 }
+// 카드에서 사건 상세로 넘어가는 공통 입구. 타임라인은 누른 판결(rulingId)을 모달 안에서 강조한다.
+function openCaseDetail(caseId,rulingId){
+  openCaseModal(caseId,rulingId?{rulingId:String(rulingId)}:undefined);
+}
 function openCaseModal(caseId,opts){
   opts=opts||{};
   if(!(store.cases||{})[caseId])return;
@@ -2033,6 +2049,20 @@ function openCaseModal(caseId,opts){
   // 다른 사건으로 바꿔 열 때 본문 스크롤을 맨 위로 되돌린다.
   const body=content.querySelector(".modal-body");
   if(body&&body.scrollTo)try{body.scrollTo(0,0)}catch(e){}
+  // 타임라인 카드에서 들어왔으면 그 심급 판결이 바로 보이도록 모달 본문만 스크롤하고 잠시 강조한다.
+  // (scrollIntoView 는 뒤의 페이지까지 스크롤해 모달 머리말을 화면 밖으로 밀어낼 수 있다.)
+  if(opts.rulingId){
+    const card=Array.prototype.find.call(content.querySelectorAll(".cm-ruling"),el=>el.id==="cm-"+opts.rulingId);
+    if(card){
+      if(body){
+        const delta=card.getBoundingClientRect().top-body.getBoundingClientRect().top;
+        const next=Math.max(0,body.scrollTop+delta-8);
+        try{body.scrollTo?body.scrollTo({top:next}):(body.scrollTop=next)}catch(e){body.scrollTop=next}
+      }
+      card.classList.add("cm-focus");
+      setTimeout(()=>{card.classList.remove("cm-focus")},2600);
+    }
+  }
 }
 function closeCaseModal(fromPop){
   const wasId=state.modalCase;
@@ -2253,14 +2283,14 @@ function render(){
   const list=filterCases(cases);
   view.innerHTML=state.view==="timeline"?renderTimeline(list):state.view==="cases"?renderCases(list,cases):state.view==="charts"?renderCharts(cases.filter(c=>!state.status||c.status===state.status)):renderPeople(cases.filter(c=>!state.status||c.status===state.status),P);
 
-  // 사건 카드는 어디를 눌러도 상세 모달이 열린다.
+  // 사건 카드·타임라인 카드는 어디를 눌러도 상세 모달이 열린다(타임라인은 누른 심급 판결을 모달에서 강조).
   // 카드 안의 링크·버튼(공유·상세 보기·사건번호)은 각자 동작만 하도록 클릭 대상에서 뺐다(중복 트리거 방지).
-  if(state.view==="cases"){
+  if(state.view==="cases"||state.view==="timeline"){
     view.querySelectorAll("[data-case-open]").forEach(card=>{
       card.addEventListener("click",e=>{
         const t=e.target;
         if(t&&t.closest&&t.closest("a,button,input,select,label,summary"))return;
-        openCaseModal(card.dataset.caseOpen);
+        openCaseDetail(card.dataset.caseOpen,card.dataset.rulingId||"");
       });
     });
   }
@@ -2515,7 +2545,7 @@ function ensureD3(){
 // 관계도 렌더 순서: d3 로딩을 기다리는 사이 다시 렌더가 걸리면(탭 이동·리사이즈) 마지막 렌더만 반영한다.
 let graphRenderSeq=0;
 function graphLoadingHTML(){
-  return `<div class="graph-loading" role="status">관계도 그래프(d3.js)를 불러오는 중입니다…</div>`;
+  return `<div class="graph-loading" role="status">관계도를 그리는 중입니다…</div>`;
 }
 async function renderGraph(){
   const outer=document.getElementById("graph-canvas-outer");
@@ -2530,7 +2560,7 @@ async function renderGraph(){
       if(seq!==graphRenderSeq)return;
       outer.querySelectorAll(".graph-loading").forEach(msg=>{
         msg.className="graph-loading graph-loading-error";
-        msg.textContent="관계도 라이브러리(D3.js)를 불러오지 못했습니다. 네트워크 연결 상태를 확인한 뒤 [관계도] 탭을 다시 눌러 주세요.";
+        msg.textContent="관계도를 불러오지 못했습니다. 네트워크 연결 상태를 확인한 뒤 [관계도] 탭을 다시 눌러 주세요.";
       });
       return;
     }
