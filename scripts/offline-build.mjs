@@ -42,6 +42,9 @@ const ICON_TAGS = [
   '<link rel="icon" href="favicon.ico" sizes="32x32">',
   '<link rel="apple-touch-icon" href="apple-touch-icon.png">',
 ];
+// PWA 매니페스트 링크는 배포본(index.html)에만 둔다. 오프라인 사본은 단일 파일이라
+// 매니페스트도 아이콘 PNG 도 참조할 수 없으므로 태그째 지운다.
+const MANIFEST_TAG = '<link rel="manifest" href="/manifest.webmanifest">';
 
 // 스위처 순서대로. [내장 블록 이름, 원본 JSON]
 const DATASETS = [
@@ -146,6 +149,11 @@ export function buildOfflineHtml() {
     }
     out = replaceOnce(out, tag, index === 0 ? iconUri : "");
   });
+  const manifestFound = count(out, MANIFEST_TAG);
+  if (manifestFound !== 1) {
+    throw new Error(`index.html 에서 매니페스트 링크를 한 곳에서 찾지 못했습니다 (${manifestFound}곳)`);
+  }
+  out = replaceOnce(out, MANIFEST_TAG, "");
   if (count(out, APP_TAG) !== 1) {
     throw new Error(`index.html 에서 ${APP_TAG} 를 한 곳에서 찾지 못했습니다 (${count(out, APP_TAG)}곳)`);
   }
@@ -156,7 +164,7 @@ export function buildOfflineHtml() {
   out = replaceOnce(out, APP_TAG, `<script>\n${body}\n</script>`);
 
   // 3) 인라인 후에도 바깥 파일을 가리키는 참조가 남아 있으면 단일 파일이 아니다.
-  for (const leftover of ['href="styles.css"', 'src="core.js"', 'src="app.js"', 'href="app.js"', 'href="core.js"', 'href="favicon', 'apple-touch-icon.png"']) {
+  for (const leftover of ['href="styles.css"', 'src="core.js"', 'src="app.js"', 'href="app.js"', 'href="core.js"', 'href="favicon', 'apple-touch-icon.png"', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable']) {
     if (out.includes(leftover)) {
       throw new Error(`오프라인 사본에 외부 참조가 남아 있습니다: ${leftover}`);
     }

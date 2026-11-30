@@ -508,7 +508,7 @@ for (const tag of ['href="styles.css"', 'src="core.js"', 'src="app.js"']) {
 console.log(errors === splitBefore ? "통과" : "실패");
 
 // ── 파비콘: index.html 이 벡터·ICO 아이콘을 링크하고 파일이 실제로 있는지 ────────────
-process.stdout.write("- 파비콘·터치 아이콘 ... ");
+process.stdout.write("- 파비콘·터치 아이콘·PWA 매니페스트 ... ");
 const iconBefore = errors;
 for (const name of ["favicon.svg", "favicon.ico", "apple-touch-icon.png"]) {
   if (!existsSync(join(publicDir, name))) fail(name, "파일이 없습니다 (브라우저가 404 를 받습니다)");
@@ -538,6 +538,69 @@ if (existsSync(join(publicDir, "apple-touch-icon.png"))) {
 if (existsSync(join(publicDir, "favicon.svg"))) {
   const svg = readFileSync(join(publicDir, "favicon.svg"), "utf8");
   if (!svg.includes("<svg") || !svg.includes('viewBox="0 0 32 32"')) fail("favicon.svg", "32×32 viewBox 를 가진 SVG 가 아닙니다");
+}
+// PWA: 홈 화면에 추가했을 때 쓸 매니페스트와 PNG 아이콘. index.html 이 매니페스트를 링크해야 한다.
+const PWA_ICONS = [
+  ["icon-192.png", 192, "any"],
+  ["icon-512.png", 512, "any"],
+  ["icon-maskable-192.png", 192, "maskable"],
+  ["icon-maskable-512.png", 512, "maskable"],
+];
+for (const [name, size] of PWA_ICONS) {
+  if (!existsSync(join(publicDir, name))) {
+    fail("manifest.webmanifest", `${name} 파일이 없습니다 (브라우저가 아이콘을 404 로 받습니다)`);
+    continue;
+  }
+  const png = readFileSync(join(publicDir, name));
+  if (!(png[0] === 0x89 && png[1] === 0x50 && png[2] === 0x4e && png[3] === 0x47)) {
+    fail(name, "PNG 파일이 아닙니다");
+    continue;
+  }
+  const width = png.readUInt32BE(16);
+  const height = png.readUInt32BE(20);
+  if (width !== size || height !== size) fail(name, `크기가 ${size}×${size} 이 아닙니다 (${width}×${height})`);
+}
+const manifestTag = '<link rel="manifest" href="/manifest.webmanifest">';
+if (!indexHtml.includes(manifestTag)) fail("index.html", `매니페스트 링크가 없습니다: ${manifestTag}`);
+if (!indexHtml.includes('<meta name="theme-color" content="#16202B">')) fail("index.html", "theme-color 메타 태그가 없습니다 (#16202B)");
+if (!existsSync(join(publicDir, "manifest.webmanifest"))) {
+  fail("manifest.webmanifest", "파일이 없습니다 (index.html 이 404 를 받습니다)");
+} else {
+  let manifest = null;
+  try {
+    manifest = JSON.parse(readFileSync(join(publicDir, "manifest.webmanifest"), "utf8"));
+  } catch (error) {
+    fail("manifest.webmanifest", `JSON 을 읽지 못했습니다: ${error.message}`);
+  }
+  if (manifest) {
+    const expected = {
+      name: "12·3 재판기록 트래커",
+      short_name: "12·3 트래커",
+      start_url: "/",
+      display: "standalone",
+      background_color: "#16202B",
+      theme_color: "#16202B",
+    };
+    for (const [key, word] of Object.entries(expected)) {
+      if (manifest[key] !== word) {
+        fail("manifest.webmanifest", `${key} 가 "${word}" 이어야 합니다 (현재 ${JSON.stringify(manifest[key])})`);
+      }
+    }
+    const icons = Array.isArray(manifest.icons) ? manifest.icons : [];
+    for (const [name, size, purpose] of PWA_ICONS) {
+      const hit = icons.find(
+        (icon) =>
+          icon &&
+          icon.src === `/${name}` &&
+          icon.sizes === `${size}x${size}` &&
+          String(icon.purpose || "any")
+            .split(/\s+/)
+            .includes(purpose),
+      );
+      if (!hit) fail("manifest.webmanifest", `icons 에 ${name} (${size}×${size}, purpose ${purpose}) 항목이 없습니다`);
+      else if (String(hit.type || "") !== "image/png") fail("manifest.webmanifest", `${name} 의 type 이 image/png 가 아닙니다`);
+    }
+  }
 }
 console.log(errors === iconBefore ? "통과" : "실패");
 
