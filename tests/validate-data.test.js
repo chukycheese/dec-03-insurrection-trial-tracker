@@ -357,7 +357,8 @@ test("2026-11/12 예정 일정은 pending 판결 항목으로 남아 있다", as
     .filter((ruling) => ruling.kind === "pending" && ruling.date >= "2026-11-24")
     .map((ruling) => `${ruling.caseId}|${ruling.date}`)
     .sort();
-  for (const key of ["yoon-main|2027-01-26", "kimthy|2026-11-25", "heo|2026-11-30", "chosh|2026-12-10", "chosh|2026-12-31", "kimht|2026-12-10", "kimht|2026-12-24"]) {
+  // heo(2026-11-30 선고)는 11-30 무죄 선고로 종결되어 pending 목록에서 빠졌다.
+  for (const key of ["yoon-main|2027-01-26", "kimthy|2026-11-25", "sim|2026-12-01", "chosh|2026-12-10", "chosh|2026-12-31", "kimht|2026-12-10", "kimht|2026-12-24"]) {
     assert.ok(scheduled.includes(key), `예정 항목이 없습니다: ${key}`);
   }
   assert.deepEqual(findUnscheduledDates(data.rulings, data.meta.info.asOf), []);
