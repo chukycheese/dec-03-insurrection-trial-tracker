@@ -164,6 +164,46 @@ function timelineTodayCut(dates, today) {
   return i;
 }
 
+// ===== 타임라인 예정 일정 접기 =====
+// 예정 일정(오늘 이후 날짜)만 접힘 대상이다. 오늘·과거 기록과 '진행' 카드는 펼친 카드로 둔다.
+function isTimelineFuture(date, today) {
+  if (!date) return false;
+  return String(date) > String(today || "");
+}
+
+// 타임라인 이벤트(날짜 내림차순)마다 접힘/펼침 표시 상태를 계산한다.
+//   dates         : 화면에 그릴 순서의 이벤트 날짜 배열
+//   keys          : 같은 순서의 이벤트 키(세션 펼침 기억의 식별자)
+//   opts.schedOnly: ?sched=1 (예정 목록만 보는 화면) → 접지 않고 모두 펼친다
+//   opts.expandedKeys: 이번 세션에서 사용자가 펼친 키(Set 또는 배열)
+// 반환: { items:[{key,collapsible,expanded}], futureCount, futureKeys, allExpanded, collapseEnabled }
+function timelineCollapsePlan(dates, today, opts) {
+  const o = opts || {};
+  const list = dates || [];
+  const keys = o.keys || [];
+  const collapseEnabled = !o.schedOnly;
+  const expanded = o.expandedKeys instanceof Set ? o.expandedKeys : new Set(o.expandedKeys || []);
+  const futureKeys = [];
+  const items = list.map((d, i) => {
+    const key = keys[i] != null ? String(keys[i]) : String(i);
+    const collapsible = collapseEnabled && isTimelineFuture(d, today);
+    if (collapsible && !futureKeys.includes(key)) futureKeys.push(key);
+    return { key, collapsible, expanded: !collapsible || expanded.has(key) };
+  });
+  const allExpanded = futureKeys.length > 0 && futureKeys.every(k => expanded.has(k));
+  return { items, futureCount: futureKeys.length, futureKeys, allExpanded, collapseEnabled };
+}
+
+// '모두 펼치기 / 모두 접기' 결과: 새 펼침 키 배열을 돌려준다(입력 집합은 그대로 둔다).
+function timelineToggleAllKeys(plan, expandedKeys) {
+  const p = plan || {};
+  const expanded = new Set(expandedKeys instanceof Set ? expandedKeys : (expandedKeys || []));
+  const futureKeys = p.futureKeys || [];
+  if (p.allExpanded) futureKeys.forEach(k => expanded.delete(k));
+  else futureKeys.forEach(k => expanded.add(k));
+  return Array.from(expanded);
+}
+
 // ===== 형량비교 뷰: 특검 구형량 vs 심급별 선고 형량 수평 바 차트 =====
 // 스케일 상한: 사형·무기징역은 CHART_SCALE(480개월)로 환산해 바 길이가 무한대로 늘어나지 않게 한다.
 const CHART_SCALE=480;
@@ -377,6 +417,7 @@ if (typeof module !== "undefined" && module.exports) {
     isAcq, getSentenceWeight, sentenceMonths, caseOutcome, calculateOutcomeStats,
     parseHash, targetViewOf, targetCardIdOf,
     todayOf, isSchedRuling, timelineTodayCut,
+    isTimelineFuture, timelineCollapsePlan, timelineToggleAllKeys,
     CHART_SCALE, chartMonthsOf, buildChartRows,
     impChosung, impNorm, impMatch,
   };

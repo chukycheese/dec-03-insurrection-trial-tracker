@@ -497,6 +497,31 @@ body.graph-fs-open{overflow:hidden}
 .tl-today-btn:hover{background:var(--accent);color:#fff}
 @media print{.tl-today-btn{display:none}}
 
+/* ===== 타임라인 예정 일정 접기: 컴팩트 행 + 탭 확장 ===== */
+/* 예정 블록 머리줄: '예정 일정 N건' + '모두 펼치기/모두 접기' */
+.tl-future-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:2px 0 0 16px}
+.tl-future-lbl{font-size:13px;font-weight:700;color:var(--ink);display:inline-flex;align-items:baseline;gap:6px}
+.tl-future-lbl .mono{font-family:var(--f-mono);font-size:12px;font-weight:500;color:var(--muted);letter-spacing:.02em}
+.tl-fold-all{all:unset;cursor:pointer;font-size:12.5px;font-weight:600;line-height:1.5;color:var(--accent);background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:4px 12px;white-space:nowrap;transition:border-color .15s,background .15s}
+.tl-fold-all:hover,.tl-fold-all:focus-visible{border-color:var(--accent)}
+.tl-fold-all[aria-pressed="true"]{background:var(--bg)}
+/* 접힌 행: 제목 줄이 곧 펼침 버튼이다(마우스·터치·Enter·Space 모두 같은 동작) */
+.ev-fold-head{all:unset;display:grid;gap:2px;width:100%;min-width:0;cursor:pointer;border-radius:5px}
+.ev-fold-head:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.ev-fold-head .t{flex-wrap:nowrap;min-width:0;width:100%}
+.ev-fold-title{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ev-fold-head .pill,.ev-fold-head .badge-upcoming{flex:0 0 auto}
+.ev-fold-meta{display:flex;align-items:center;gap:6px;min-width:0}
+.ev-fold-court{font-family:var(--f-mono);font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.ev-chev{flex:0 0 auto;margin-left:auto;border-left:5px solid transparent;border-right:5px solid transparent;border-top:6px solid var(--muted)}
+.ev-card:hover .ev-chev{border-top-color:var(--accent)}
+.ev-body{display:grid;gap:4px;min-width:0}
+.ev-body[hidden]{display:none}
+/* 접힌 행은 한 줄짜리라 위아래 여백을 줄이고, 펼쳐도 제목 줄 위치는 그대로 둔다 */
+.ev.ev-fold{padding-top:10px;padding-bottom:10px}
+@media (prefers-reduced-motion:no-preference){.ev-chev{transition:transform .18s ease,border-top-color .15s}}
+.ev-fold.is-open .ev-chev{transform:rotate(180deg)}
+
 /* 선고·공판 예정 배지 */
 .badge-upcoming{font-size:11px;font-weight:700;padding:2px 8px;border-radius:4px;border:1px solid var(--s-trial);color:var(--s-trial);background:var(--s-trial-bg);letter-spacing:.02em;white-space:nowrap}
 
@@ -728,6 +753,12 @@ body.graph-fs-open{overflow:hidden}
   .tl-today{padding:9px 0 9px 14px;gap:8px;scroll-margin-top:14px}
   .tl-today-lbl{font-size:11.5px;padding:3px 10px}
   .tl-today-btn{right:max(14px,env(safe-area-inset-right,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));font-size:12.5px;padding:10px 15px}
+  /* 예정 일정 접힘 행: 좁은 화면에서도 날짜를 제목 줄 옆에 두어 두 줄로 끝낸다 */
+  .tl-future-head{padding-left:14px;justify-content:flex-start;gap:12px}
+  .ev.ev-fold{grid-template-columns:44px minmax(0,1fr);gap:8px;padding:9px 0 9px 14px}
+  .ev.ev-fold .d{font-size:12px;padding-top:2px}
+  .ev-fold-head .t{gap:6px}
+  .ev-fold-court{font-size:11.5px}
 
   /* 재판 뷰(타임라인·사건별) */
   .ev{padding:11px 0 11px 14px;gap:6px}
@@ -1083,6 +1114,46 @@ function timelineTodayCut(dates, today) {
   return i;
 }
 
+// ===== 타임라인 예정 일정 접기 =====
+// 예정 일정(오늘 이후 날짜)만 접힘 대상이다. 오늘·과거 기록과 '진행' 카드는 펼친 카드로 둔다.
+function isTimelineFuture(date, today) {
+  if (!date) return false;
+  return String(date) > String(today || "");
+}
+
+// 타임라인 이벤트(날짜 내림차순)마다 접힘/펼침 표시 상태를 계산한다.
+//   dates         : 화면에 그릴 순서의 이벤트 날짜 배열
+//   keys          : 같은 순서의 이벤트 키(세션 펼침 기억의 식별자)
+//   opts.schedOnly: ?sched=1 (예정 목록만 보는 화면) → 접지 않고 모두 펼친다
+//   opts.expandedKeys: 이번 세션에서 사용자가 펼친 키(Set 또는 배열)
+// 반환: { items:[{key,collapsible,expanded}], futureCount, futureKeys, allExpanded, collapseEnabled }
+function timelineCollapsePlan(dates, today, opts) {
+  const o = opts || {};
+  const list = dates || [];
+  const keys = o.keys || [];
+  const collapseEnabled = !o.schedOnly;
+  const expanded = o.expandedKeys instanceof Set ? o.expandedKeys : new Set(o.expandedKeys || []);
+  const futureKeys = [];
+  const items = list.map((d, i) => {
+    const key = keys[i] != null ? String(keys[i]) : String(i);
+    const collapsible = collapseEnabled && isTimelineFuture(d, today);
+    if (collapsible && !futureKeys.includes(key)) futureKeys.push(key);
+    return { key, collapsible, expanded: !collapsible || expanded.has(key) };
+  });
+  const allExpanded = futureKeys.length > 0 && futureKeys.every(k => expanded.has(k));
+  return { items, futureCount: futureKeys.length, futureKeys, allExpanded, collapseEnabled };
+}
+
+// '모두 펼치기 / 모두 접기' 결과: 새 펼침 키 배열을 돌려준다(입력 집합은 그대로 둔다).
+function timelineToggleAllKeys(plan, expandedKeys) {
+  const p = plan || {};
+  const expanded = new Set(expandedKeys instanceof Set ? expandedKeys : (expandedKeys || []));
+  const futureKeys = p.futureKeys || [];
+  if (p.allExpanded) futureKeys.forEach(k => expanded.delete(k));
+  else futureKeys.forEach(k => expanded.add(k));
+  return Array.from(expanded);
+}
+
 // ===== 형량비교 뷰: 특검 구형량 vs 심급별 선고 형량 수평 바 차트 =====
 // 스케일 상한: 사형·무기징역은 CHART_SCALE(480개월)로 환산해 바 길이가 무한대로 늘어나지 않게 한다.
 const CHART_SCALE=480;
@@ -1296,6 +1367,7 @@ if (typeof module !== "undefined" && module.exports) {
     isAcq, getSentenceWeight, sentenceMonths, caseOutcome, calculateOutcomeStats,
     parseHash, targetViewOf, targetCardIdOf,
     todayOf, isSchedRuling, timelineTodayCut,
+    isTimelineFuture, timelineCollapsePlan, timelineToggleAllKeys,
     CHART_SCALE, chartMonthsOf, buildChartRows,
     impChosung, impNorm, impMatch,
   };
@@ -1776,7 +1848,16 @@ function isSchedRulingNow(r){return isSchedRuling(r,todayStr())}
 // 타임라인 한 건(카드) 렌더링: 사건별 탭과 같은 요약 모드.
 //  심급·날짜 / 사건명 / 판결 제목 / 피고인별 결과 칩 / 핵심 요약 3줄(클램프) / [상세 보기 ↗]
 // 판결 요지·양형 이유, 재판부·판사·사건번호·출처, 긴 전문은 누르면 열리는 사건 상세 모달(openCaseDetail)로 넘긴다.
-function timelineEventHTML(c,r){
+// fold(예정 일정)를 주면 제목 줄이 접힘 버튼이 되고, 결과·요약·상세 보기는 그 아래 본문(.ev-body)으로 접힌다.
+function timelineFoldMeta(r){
+  const bits=[];
+  if(r.court)bits.push(r.court);
+  if(r.caseNo)bits.push(r.caseNo);
+  if(!bits.length&&r.judgeNames&&r.judgeNames.length)bits.push(r.judgeNames.join("·"));
+  if(!bits.length&&r.judgeNote)bits.push(r.judgeNote);
+  return bits.join(" · ");
+}
+function timelineEventHTML(c,r,fold){
   const pend=r.kind==="pending";
   const t = todayStr();
   const isFuture = r.date && r.date > t;
@@ -1786,13 +1867,56 @@ function timelineEventHTML(c,r){
   const tag = pend ? `<span class="pill st-sched">${LV[r.level]} · ${isUpcoming ? "예정" : "진행 중"}</span>` : `<span class="pill st-${k}">${LV[r.level]}</span>`;
   const upTxt = isUpcoming ? (String(r.result||"").includes("선고 예정") ? "선고 예정" : "공판 예정") : "";
   const upBadge = upTxt ? ` <span class="badge-upcoming">${upTxt}</span>` : "";
-  return `<article class="ev ev-card k-${k}" data-case-open="${esc(c.id)}" data-ruling-id="${esc(r.id)}" aria-label="${esc(c.title)} 사건 상세"><div class="d">${fmt(r.date).slice(5)}</div><div class="b">
-        <div class="t">${tag} <strong>${hl(c.title)}</strong>${upBadge}</div>
-        <div class="r">${resultHTML(r)}${r.requested&&!r.sentences.length?` <span class="m">(구형 ${hl(r.requested)})</span>`:""}</div>
+  const meta = fold ? timelineFoldMeta(r) : "";
+  const bodyId = fold ? `ev-body-${esc(fold.key)}` : "";
+  // 접힌 행: 제목 줄은 배지·제목·펼침 표시만 두어 제목 폭을 넓게 쓰고, 예정 종류(선고/공판)와 법원은 아래 한 줄에 모은다.
+  const head = fold
+    ? `<button type="button" class="ev-fold-head" data-tl-fold="${esc(fold.key)}" aria-expanded="${fold.expanded}" aria-controls="${bodyId}" aria-label="${esc(c.title)} 예정 일정 ${fold.expanded?"접기":"펼치기"}">
+          <span class="t">${tag} <strong class="ev-fold-title">${hl(c.title)}</strong><span class="ev-chev" aria-hidden="true"></span></span>
+          ${(upTxt||meta)?`<span class="ev-fold-meta">${upTxt?`<span class="badge-upcoming">${upTxt}</span>`:""}${meta?`<span class="ev-fold-court">${hl(meta)}</span>`:""}</span>`:""}
+        </button>`
+    : `<div class="t">${tag} <strong>${hl(c.title)}</strong>${upBadge}</div>`;
+  const rest = `<div class="r">${resultHTML(r)}${r.requested&&!r.sentences.length?` <span class="m">(구형 ${hl(r.requested)})</span>`:""}</div>
         ${sentChipsHTML(r)}
         ${r.summary?`<div class="stage-sum ev-sum">${hl(r.summary)}</div>`:""}
-        <div class="ev-foot"><button type="button" class="detail-btn" onclick="openCaseDetail('${esc(c.id)}','${esc(r.id)}')" aria-label="${esc(c.title)} 사건 상세 보기">상세 보기 ↗</button></div>
+        <div class="ev-foot"><button type="button" class="detail-btn" onclick="openCaseDetail('${esc(c.id)}','${esc(r.id)}')" aria-label="${esc(c.title)} 사건 상세 보기">상세 보기 ↗</button></div>`;
+  return `<article class="ev ev-card k-${k}${fold?" ev-fold"+(fold.expanded?" is-open":""):""}" data-case-open="${esc(c.id)}" data-ruling-id="${esc(r.id)}"${fold?` data-tl-ev="${esc(fold.key)}"`:""} aria-label="${esc(c.title)} 사건 상세"><div class="d">${fmt(r.date).slice(5)}</div><div class="b">
+        ${head}
+        ${fold?`<div class="ev-body" id="${bodyId}"${fold.expanded?"":" hidden"}>${rest}</div>`:rest}
       </div></article>`;
+}
+// ===== 타임라인 예정 일정 접기 =====
+// 이번 세션에서 사용자가 펼친 예정 일정. 새로고침하면 비워져 기본(모두 접힘)으로 돌아간다.
+const tlExpandedKeys=new Set();
+function tlEventKey(c,r){return [state.dataset,c.id,r.id].join(":")}
+// 카드 전체를 다시 그리지 않고 그 자리에서 접고 펼친다(포커스·스크롤이 튀지 않게).
+function setTimelineFoldOpen(btn,open){
+  const key=btn.dataset.tlFold;
+  if(!key)return;
+  if(open)tlExpandedKeys.add(key);else tlExpandedKeys.delete(key);
+  btn.setAttribute("aria-expanded",String(open));
+  const title=btn.querySelector(".ev-fold-title");
+  if(title)btn.setAttribute("aria-label",`${title.textContent} 예정 일정 ${open?"접기":"펼치기"}`);
+  const body=document.getElementById(btn.getAttribute("aria-controls")||"");
+  if(body)body.hidden=!open;
+  const card=btn.closest(".ev");
+  if(card)card.classList.toggle("is-open",open);
+  syncTimelineFoldAll();
+}
+// '모두 펼치기 / 모두 접기' 라벨을 지금 펼침 상태에 맞춘다.
+function syncTimelineFoldAll(){
+  const btns=Array.prototype.slice.call(document.querySelectorAll("[data-tl-fold]"));
+  const all=btns.length>0&&btns.every(b=>b.getAttribute("aria-expanded")==="true");
+  document.querySelectorAll("[data-tl-fold-all]").forEach(b=>{
+    b.textContent=all?"모두 접기":"모두 펼치기";
+    b.setAttribute("aria-pressed",String(all));
+  });
+}
+// 접기/펼치기로 위쪽 높이가 바뀌어도 보고 있던 자리를 유지한다.
+function withFoldAnchor(el,fn){
+  const before=el?el.getBoundingClientRect().top:null;
+  fn();
+  if(el&&before!=null){const d=el.getBoundingClientRect().top-before;if(Math.abs(d)>1)window.scrollBy(0,d)}
 }
 // ===== 타임라인 '오늘' 기준선과 랜딩 =====
 // 진입(뷰·기록부 전환)할 때만 오늘 기준선으로 내려간다. 검색어·필터로 목록이 좁혀진 상태에서는 억지로 내리지 않는다.
@@ -1831,6 +1955,14 @@ function renderTimeline(cases){
   const today=todayStr();
   const cut=timelineTodayCut(evs.map(e=>e.r.date),today);
   const todayRow=`<div class="tl-today" id="tl-today" role="separator" aria-label="오늘 ${fmt(today)} 기준선"><span class="tl-today-lbl">오늘 <span class="mono">${fmt(today)}</span></span></div>`;
+  // 예정 일정(오늘 이후)은 컴팩트 행으로 접어 둔다. ?sched=1(예정만 보기)에서는 접지 않는다.
+  const fold=timelineCollapsePlan(evs.map(e=>e.r.date),today,{keys:evs.map(e=>tlEventKey(e.c,e.r)),schedOnly:state.tlSched,expandedKeys:tlExpandedKeys});
+  const futureHead=fold.futureCount
+    ? `<div class="tl-future-head" data-tl-future-head>
+        <span class="tl-future-lbl">예정 일정 <span class="mono">${fold.futureCount}건</span></span>
+        <button type="button" class="tl-fold-all" data-tl-fold-all aria-pressed="${fold.allExpanded}">${fold.allExpanded?"모두 접기":"모두 펼치기"}</button>
+      </div>`
+    : "";
   // 월별 묶음(내림차순 유지). 기준선이 월 경계에 걸리면 다음 달 목록의 맨 앞(마지막 달이면 맨 뒤)에 놓인다.
   const groups=[],byMonth={};
   evs.forEach((e,i)=>{
@@ -1839,9 +1971,9 @@ function renderTimeline(cases){
     groups[byMonth[m]].items.push({e,i});
   });
   const body=groups.map(({m,items},gi)=>{const [y,mo]=m.split("-");
-    return `<section class="month"><h2>${y}년 ${+mo}월 <span>${items.length}건</span></h2><div class="ev-list">${items.map(({e,i})=>`${i===cut?todayRow:""}${timelineEventHTML(e.c,e.r)}`).join("")}${cut===evs.length&&gi===groups.length-1?todayRow:""}</div></section>`;
+    return `<section class="month"><h2>${y}년 ${+mo}월 <span>${items.length}건</span></h2><div class="ev-list">${items.map(({e,i})=>`${i===cut?todayRow:""}${timelineEventHTML(e.c,e.r,fold.items[i]&&fold.items[i].collapsible?fold.items[i]:null)}`).join("")}${cut===evs.length&&gi===groups.length-1?todayRow:""}</div></section>`;
   }).join("");
-  return tf+`<div class="tl">${body}</div><button type="button" class="tl-today-btn" data-tl-today aria-label="타임라인 오늘 위치로 이동">오늘로</button>`;
+  return tf+`<div class="tl">${futureHead}${body}</div><button type="button" class="tl-today-btn" data-tl-today aria-label="타임라인 오늘 위치로 이동">오늘로</button>`;
 }
 // ===== 사건 카드(요약 모드) =====
 // 카드에는 사건명·상태·피고인/혐의와 심급별 요약만 둔다:
@@ -2380,6 +2512,21 @@ function render(){
     document.querySelectorAll(".tf-chip").forEach(b=>b.onclick=()=>{state.tlSched=b.dataset.tf==="sched";pushURL();render()});
     // '오늘로' 버튼: 스크롤해 내려간 뒤에도 오늘 기준선으로 한 번에 돌아간다.
     document.querySelectorAll("[data-tl-today]").forEach(b=>b.onclick=()=>{if(!scrollToTimelineToday(true))window.scrollTo({top:0,behavior:"smooth"})});
+    // 예정 일정 접기: 누른 카드를 기준으로 화면 자리를 지키며 그 자리에서만 접고 편다.
+    document.querySelectorAll("[data-tl-fold]").forEach(btn=>{
+      btn.onclick=e=>{e.stopPropagation();withFoldAnchor(btn,()=>setTimelineFoldOpen(btn,btn.getAttribute("aria-expanded")!=="true"))};
+    });
+    document.querySelectorAll("[data-tl-fold-all]").forEach(btn=>{
+      btn.onclick=()=>{
+        const rows=Array.prototype.slice.call(document.querySelectorAll("[data-tl-fold]"));
+        if(!rows.length)return;
+        // 이번 화면의 예정 일정: 하나라도 접혀 있으면 모두 펼치고, 다 펼쳐 있으면 모두 접는다.
+        const allOpen=rows.every(b=>b.getAttribute("aria-expanded")==="true");
+        const next=new Set(timelineToggleAllKeys({allExpanded:allOpen,futureKeys:rows.map(b=>b.dataset.tlFold)},tlExpandedKeys));
+        const anchor=rows.filter(b=>b.getBoundingClientRect().top>=0)[0]||document.querySelector("[data-tl-future-head]");
+        withFoldAnchor(anchor,()=>rows.forEach(b=>setTimelineFoldOpen(b,next.has(b.dataset.tlFold))));
+      };
+    });
     if(enteringTimeline)landOnTimelineToday();
   }
   if(state.view==="people"){

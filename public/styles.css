@@ -460,6 +460,31 @@ body.graph-fs-open{overflow:hidden}
 .tl-today-btn:hover{background:var(--accent);color:#fff}
 @media print{.tl-today-btn{display:none}}
 
+/* ===== 타임라인 예정 일정 접기: 컴팩트 행 + 탭 확장 ===== */
+/* 예정 블록 머리줄: '예정 일정 N건' + '모두 펼치기/모두 접기' */
+.tl-future-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:2px 0 0 16px}
+.tl-future-lbl{font-size:13px;font-weight:700;color:var(--ink);display:inline-flex;align-items:baseline;gap:6px}
+.tl-future-lbl .mono{font-family:var(--f-mono);font-size:12px;font-weight:500;color:var(--muted);letter-spacing:.02em}
+.tl-fold-all{all:unset;cursor:pointer;font-size:12.5px;font-weight:600;line-height:1.5;color:var(--accent);background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:4px 12px;white-space:nowrap;transition:border-color .15s,background .15s}
+.tl-fold-all:hover,.tl-fold-all:focus-visible{border-color:var(--accent)}
+.tl-fold-all[aria-pressed="true"]{background:var(--bg)}
+/* 접힌 행: 제목 줄이 곧 펼침 버튼이다(마우스·터치·Enter·Space 모두 같은 동작) */
+.ev-fold-head{all:unset;display:grid;gap:2px;width:100%;min-width:0;cursor:pointer;border-radius:5px}
+.ev-fold-head:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.ev-fold-head .t{flex-wrap:nowrap;min-width:0;width:100%}
+.ev-fold-title{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ev-fold-head .pill,.ev-fold-head .badge-upcoming{flex:0 0 auto}
+.ev-fold-meta{display:flex;align-items:center;gap:6px;min-width:0}
+.ev-fold-court{font-family:var(--f-mono);font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.ev-chev{flex:0 0 auto;margin-left:auto;border-left:5px solid transparent;border-right:5px solid transparent;border-top:6px solid var(--muted)}
+.ev-card:hover .ev-chev{border-top-color:var(--accent)}
+.ev-body{display:grid;gap:4px;min-width:0}
+.ev-body[hidden]{display:none}
+/* 접힌 행은 한 줄짜리라 위아래 여백을 줄이고, 펼쳐도 제목 줄 위치는 그대로 둔다 */
+.ev.ev-fold{padding-top:10px;padding-bottom:10px}
+@media (prefers-reduced-motion:no-preference){.ev-chev{transition:transform .18s ease,border-top-color .15s}}
+.ev-fold.is-open .ev-chev{transform:rotate(180deg)}
+
 /* 선고·공판 예정 배지 */
 .badge-upcoming{font-size:11px;font-weight:700;padding:2px 8px;border-radius:4px;border:1px solid var(--s-trial);color:var(--s-trial);background:var(--s-trial-bg);letter-spacing:.02em;white-space:nowrap}
 
@@ -691,6 +716,12 @@ body.graph-fs-open{overflow:hidden}
   .tl-today{padding:9px 0 9px 14px;gap:8px;scroll-margin-top:14px}
   .tl-today-lbl{font-size:11.5px;padding:3px 10px}
   .tl-today-btn{right:max(14px,env(safe-area-inset-right,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));font-size:12.5px;padding:10px 15px}
+  /* 예정 일정 접힘 행: 좁은 화면에서도 날짜를 제목 줄 옆에 두어 두 줄로 끝낸다 */
+  .tl-future-head{padding-left:14px;justify-content:flex-start;gap:12px}
+  .ev.ev-fold{grid-template-columns:44px minmax(0,1fr);gap:8px;padding:9px 0 9px 14px}
+  .ev.ev-fold .d{font-size:12px;padding-top:2px}
+  .ev-fold-head .t{gap:6px}
+  .ev-fold-court{font-size:11.5px}
 
   /* 재판 뷰(타임라인·사건별) */
   .ev{padding:11px 0 11px 14px;gap:6px}
