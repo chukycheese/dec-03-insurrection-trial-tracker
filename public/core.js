@@ -151,6 +151,19 @@ function isSchedRuling(r,today){
   return isUpcoming && (r.kind==="pending"||String(r.result||"").includes("예정"));
 }
 
+// ===== 타임라인 '오늘' 기준선 =====
+// 타임라인 이벤트는 날짜 내림차순으로 정렬된다. 그 날짜 배열에서 '오늘' 경계가 놓일 인덱스를 돌려준다.
+//   인덱스 앞쪽(< 반환값)은 모두 오늘 이후(예정), 뒤쪽(>= 반환값)은 모두 오늘 이하(오늘·과거)다.
+//   미래 일정이 없으면 0(목록 맨 위), 전부 미래면 dates.length(목록 맨 아래).
+// 기준선은 날짜 자체만 보므로 '오늘' 이벤트가 있든 없든 경계는 같은 자리에 놓인다.
+function timelineTodayCut(dates, today) {
+  const list = dates || [];
+  const t = String(today || "");
+  let i = 0;
+  while (i < list.length && String(list[i] || "") > t) i++;
+  return i;
+}
+
 // ===== 형량비교 뷰: 특검 구형량 vs 심급별 선고 형량 수평 바 차트 =====
 // 스케일 상한: 사형·무기징역은 CHART_SCALE(480개월)로 환산해 바 길이가 무한대로 늘어나지 않게 한다.
 const CHART_SCALE=480;
@@ -363,7 +376,7 @@ if (typeof module !== "undefined" && module.exports) {
     missingCaseNoList,
     isAcq, getSentenceWeight, sentenceMonths, caseOutcome, calculateOutcomeStats,
     parseHash, targetViewOf, targetCardIdOf,
-    todayOf, isSchedRuling,
+    todayOf, isSchedRuling, timelineTodayCut,
     CHART_SCALE, chartMonthsOf, buildChartRows,
     impChosung, impNorm, impMatch,
   };

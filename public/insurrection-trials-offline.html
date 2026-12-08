@@ -486,6 +486,16 @@ body.graph-fs-open{overflow:hidden}
 .tf-chip{all:unset;cursor:pointer;font-size:13px;font-weight:600;padding:5px 13px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--muted);transition:all .15s}
 .tf-chip:hover{color:var(--ink);border-color:var(--ink)}
 .tf-chip[aria-pressed="true"]{background:var(--accent);color:#fff;border-color:var(--accent);font-weight:700}
+/* 타임라인 '오늘' 기준선: 오늘 이후(예정)와 오늘 이하(진행·선고) 사이의 경계선 */
+.tl-today{grid-column:1/-1;position:relative;display:flex;align-items:center;gap:10px;padding:10px 0 10px 16px;scroll-margin-top:18px}
+.tl-today::before{content:"";position:absolute;left:-7px;top:50%;transform:translateY(-50%);width:12px;height:12px;border-radius:50%;background:var(--accent);border:2px solid var(--surface)}
+.tl-today-lbl{flex:0 0 auto;font-family:var(--f-mono);font-size:12px;font-weight:700;letter-spacing:.06em;color:#fff;background:var(--accent);padding:3px 11px;border-radius:999px;white-space:nowrap}
+.tl-today-lbl .mono{font-weight:500;letter-spacing:.02em;opacity:.92}
+.tl-today::after{content:"";flex:1 1 auto;height:2px;border-radius:2px;background:var(--accent);opacity:.35}
+/* '오늘로' 이동 버튼: 타임라인에서만 떠 있는다 */
+.tl-today-btn{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:30;cursor:pointer;font:inherit;font-size:13px;font-weight:700;line-height:1;color:var(--accent);background:var(--surface);border:1px solid var(--accent);border-radius:999px;padding:11px 16px;box-shadow:0 4px 14px rgba(0,0,0,.16)}
+.tl-today-btn:hover{background:var(--accent);color:#fff}
+@media print{.tl-today-btn{display:none}}
 
 /* 선고·공판 예정 배지 */
 .badge-upcoming{font-size:11px;font-weight:700;padding:2px 8px;border-radius:4px;border:1px solid var(--s-trial);color:var(--s-trial);background:var(--s-trial-bg);letter-spacing:.02em;white-space:nowrap}
@@ -715,6 +725,9 @@ body.graph-fs-open{overflow:hidden}
   .o-ins-btn{padding:6px 12px;font-size:12.5px}
   .timeline-filters{gap:6px;margin-bottom:12px}
   .tf-chip{padding:6px 12px;font-size:12.5px}
+  .tl-today{padding:9px 0 9px 14px;gap:8px;scroll-margin-top:14px}
+  .tl-today-lbl{font-size:11.5px;padding:3px 10px}
+  .tl-today-btn{right:max(14px,env(safe-area-inset-right,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));font-size:12.5px;padding:10px 15px}
 
   /* 재판 뷰(타임라인·사건별) */
   .ev{padding:11px 0 11px 14px;gap:6px}
@@ -1057,6 +1070,19 @@ function isSchedRuling(r,today){
   return isUpcoming && (r.kind==="pending"||String(r.result||"").includes("예정"));
 }
 
+// ===== 타임라인 '오늘' 기준선 =====
+// 타임라인 이벤트는 날짜 내림차순으로 정렬된다. 그 날짜 배열에서 '오늘' 경계가 놓일 인덱스를 돌려준다.
+//   인덱스 앞쪽(< 반환값)은 모두 오늘 이후(예정), 뒤쪽(>= 반환값)은 모두 오늘 이하(오늘·과거)다.
+//   미래 일정이 없으면 0(목록 맨 위), 전부 미래면 dates.length(목록 맨 아래).
+// 기준선은 날짜 자체만 보므로 '오늘' 이벤트가 있든 없든 경계는 같은 자리에 놓인다.
+function timelineTodayCut(dates, today) {
+  const list = dates || [];
+  const t = String(today || "");
+  let i = 0;
+  while (i < list.length && String(list[i] || "") > t) i++;
+  return i;
+}
+
 // ===== 형량비교 뷰: 특검 구형량 vs 심급별 선고 형량 수평 바 차트 =====
 // 스케일 상한: 사형·무기징역은 CHART_SCALE(480개월)로 환산해 바 길이가 무한대로 늘어나지 않게 한다.
 const CHART_SCALE=480;
@@ -1269,7 +1295,7 @@ if (typeof module !== "undefined" && module.exports) {
     missingCaseNoList,
     isAcq, getSentenceWeight, sentenceMonths, caseOutcome, calculateOutcomeStats,
     parseHash, targetViewOf, targetCardIdOf,
-    todayOf, isSchedRuling,
+    todayOf, isSchedRuling, timelineTodayCut,
     CHART_SCALE, chartMonthsOf, buildChartRows,
     impChosung, impNorm, impMatch,
   };
@@ -1747,6 +1773,49 @@ function todayStr(){
   return todayOf(new Date(),asOf);
 }
 function isSchedRulingNow(r){return isSchedRuling(r,todayStr())}
+// 타임라인 한 건(카드) 렌더링: 사건별 탭과 같은 요약 모드.
+//  심급·날짜 / 사건명 / 판결 제목 / 피고인별 결과 칩 / 핵심 요약 3줄(클램프) / [상세 보기 ↗]
+// 판결 요지·양형 이유, 재판부·판사·사건번호·출처, 긴 전문은 누르면 열리는 사건 상세 모달(openCaseDetail)로 넘긴다.
+function timelineEventHTML(c,r){
+  const pend=r.kind==="pending";
+  const t = todayStr();
+  const isFuture = r.date && r.date > t;
+  const isToday = r.date && r.date === t;
+  const isUpcoming = isFuture || (isToday && String(r.result||"").includes("예정"));
+  const k = isUpcoming ? "sched" : (r.level===3?"final":r.level===2?"app":"trial");
+  const tag = pend ? `<span class="pill st-sched">${LV[r.level]} · ${isUpcoming ? "예정" : "진행 중"}</span>` : `<span class="pill st-${k}">${LV[r.level]}</span>`;
+  const upTxt = isUpcoming ? (String(r.result||"").includes("선고 예정") ? "선고 예정" : "공판 예정") : "";
+  const upBadge = upTxt ? ` <span class="badge-upcoming">${upTxt}</span>` : "";
+  return `<article class="ev ev-card k-${k}" data-case-open="${esc(c.id)}" data-ruling-id="${esc(r.id)}" aria-label="${esc(c.title)} 사건 상세"><div class="d">${fmt(r.date).slice(5)}</div><div class="b">
+        <div class="t">${tag} <strong>${hl(c.title)}</strong>${upBadge}</div>
+        <div class="r">${resultHTML(r)}${r.requested&&!r.sentences.length?` <span class="m">(구형 ${hl(r.requested)})</span>`:""}</div>
+        ${sentChipsHTML(r)}
+        ${r.summary?`<div class="stage-sum ev-sum">${hl(r.summary)}</div>`:""}
+        <div class="ev-foot"><button type="button" class="detail-btn" onclick="openCaseDetail('${esc(c.id)}','${esc(r.id)}')" aria-label="${esc(c.title)} 사건 상세 보기">상세 보기 ↗</button></div>
+      </div></article>`;
+}
+// ===== 타임라인 '오늘' 기준선과 랜딩 =====
+// 진입(뷰·기록부 전환)할 때만 오늘 기준선으로 내려간다. 검색어·필터로 목록이 좁혀진 상태에서는 억지로 내리지 않는다.
+let tlLastView=null,tlLastDataset=null,tlLandingGen=0;
+function timelineLandingAllowed(){
+  return !state.q&&!state.status&&!state.outcomeFilter&&!state.tlSched;
+}
+// 오늘 기준선으로 스크롤. 없으면(목록이 비었거나 기준선이 안 그려졌으면) false.
+function scrollToTimelineToday(smooth){
+  const el=document.getElementById("tl-today");
+  if(!el)return false;
+  const reduced=smooth&&window.matchMedia&&window.matchMedia("(prefers-reduced-motion:reduce)").matches;
+  try{el.scrollIntoView({behavior:smooth&&!reduced?"smooth":"auto",block:"start"})}catch(e){el.scrollIntoView(true)}
+  return true;
+}
+// 랜딩은 즉시(기준선이 화면 위쪽에 오도록) 하고, 웹폰트가 늦게 붙어 높이가 바뀌는 경우를 한 번 더 맞춘다.
+function landOnTimelineToday(){
+  if(!timelineLandingAllowed())return;
+  const gen=++tlLandingGen;
+  const run=(force)=>{if(!force&&gen!==tlLandingGen)return;scrollToTimelineToday(false)};
+  if(window.requestAnimationFrame)window.requestAnimationFrame(()=>run(true));else run(true);
+  setTimeout(()=>run(false),260);
+}
 function renderTimeline(cases){
   let evs=cases.flatMap(c=>{
     // 인사이트 필터 중이면 해당 결과에 해당하는 판결만 이벤트로 남긴다
@@ -1758,28 +1827,21 @@ function renderTimeline(cases){
     <button type="button" class="tf-chip" data-tf="all" aria-pressed="${!state.tlSched}">전체 일정</button>
     <button type="button" class="tf-chip" data-tf="sched" aria-pressed="${state.tlSched}" title="앞으로 다가오는 선고·공판 일정만 모아봅니다">선고·공판 예정</button>
   </div>`;
-  const groups={};evs.forEach(e=>{const m=e.r.date.slice(0,7);(groups[m]=groups[m]||[]).push(e)});
-  return tf+`<div class="tl">${Object.entries(groups).map(([m,arr])=>{const [y,mo]=m.split("-");
-    return `<section class="month"><h2>${y}년 ${+mo}월 <span>${arr.length}건</span></h2><div class="ev-list">${arr.map(({c,r})=>{
-      const pend=r.kind==="pending";
-      const t = todayStr();
-      const isFuture = r.date && r.date > t;
-      const isToday = r.date && r.date === t;
-      const isUpcoming = isFuture || (isToday && String(r.result||"").includes("예정"));
-      const k = isUpcoming ? "sched" : (r.level===3?"final":r.level===2?"app":"trial");
-      const tag = pend ? `<span class="pill st-sched">${LV[r.level]} · ${isUpcoming ? "예정" : "진행 중"}</span>` : `<span class="pill st-${k}">${LV[r.level]}</span>`;
-      const upTxt = isUpcoming ? (String(r.result||"").includes("선고 예정") ? "선고 예정" : "공판 예정") : "";
-      const upBadge = upTxt ? ` <span class="badge-upcoming">${upTxt}</span>` : "";
-      // 타임라인 카드도 사건별 탭과 같은 요약 모드로 그린다:
-      //  심급·날짜 / 사건명 / 판결 제목 / 피고인별 결과 칩 / 핵심 요약 3줄(클램프) / [상세 보기 ↗]
-      // 판결 요지·양형 이유, 재판부·판사·사건번호·출처, 긴 전문은 누르면 열리는 사건 상세 모달(openCaseDetail)로 넘긴다.
-      return `<article class="ev ev-card k-${k}" data-case-open="${esc(c.id)}" data-ruling-id="${esc(r.id)}" aria-label="${esc(c.title)} 사건 상세"><div class="d">${fmt(r.date).slice(5)}</div><div class="b">
-        <div class="t">${tag} <strong>${hl(c.title)}</strong>${upBadge}</div>
-        <div class="r">${resultHTML(r)}${r.requested&&!r.sentences.length?` <span class="m">(구형 ${hl(r.requested)})</span>`:""}</div>
-        ${sentChipsHTML(r)}
-        ${r.summary?`<div class="stage-sum ev-sum">${hl(r.summary)}</div>`:""}
-        <div class="ev-foot"><button type="button" class="detail-btn" onclick="openCaseDetail('${esc(c.id)}','${esc(r.id)}')" aria-label="${esc(c.title)} 사건 상세 보기">상세 보기 ↗</button></div>
-      </div></article>`}).join("")}</div></section>`}).join("")}</div>`;
+  // '오늘' 기준선: 정렬된 목록에서 오늘 이후(예정)와 오늘 이하(오늘·진행·선고) 사이의 정확한 경계에 넣는다.
+  const today=todayStr();
+  const cut=timelineTodayCut(evs.map(e=>e.r.date),today);
+  const todayRow=`<div class="tl-today" id="tl-today" role="separator" aria-label="오늘 ${fmt(today)} 기준선"><span class="tl-today-lbl">오늘 <span class="mono">${fmt(today)}</span></span></div>`;
+  // 월별 묶음(내림차순 유지). 기준선이 월 경계에 걸리면 다음 달 목록의 맨 앞(마지막 달이면 맨 뒤)에 놓인다.
+  const groups=[],byMonth={};
+  evs.forEach((e,i)=>{
+    const m=e.r.date.slice(0,7);
+    if(!Object.prototype.hasOwnProperty.call(byMonth,m)){byMonth[m]=groups.length;groups.push({m,items:[]})}
+    groups[byMonth[m]].items.push({e,i});
+  });
+  const body=groups.map(({m,items},gi)=>{const [y,mo]=m.split("-");
+    return `<section class="month"><h2>${y}년 ${+mo}월 <span>${items.length}건</span></h2><div class="ev-list">${items.map(({e,i})=>`${i===cut?todayRow:""}${timelineEventHTML(e.c,e.r)}`).join("")}${cut===evs.length&&gi===groups.length-1?todayRow:""}</div></section>`;
+  }).join("");
+  return tf+`<div class="tl">${body}</div><button type="button" class="tl-today-btn" data-tl-today aria-label="타임라인 오늘 위치로 이동">오늘로</button>`;
 }
 // ===== 사건 카드(요약 모드) =====
 // 카드에는 사건명·상태·피고인/혐의와 심급별 요약만 둔다:
@@ -2218,6 +2280,9 @@ function empty(){
   return `<div class="empty-state">${loaded.size<COLLS.length?"재판 기록을 불러오는 중입니다.":Object.keys(store.cases||{}).length?"조건에 맞는 항목이 없습니다. 검색어나 필터를 지워 보세요.":"아직 등록된 기록이 없습니다."}</div>`}
 
 function render(){
+  // 타임라인 랜딩 판정: 탭·기록부를 새로 열 때만 오늘 기준선으로 내려간다(재렌더·필터 조작에는 그대로).
+  const enteringTimeline=state.view==="timeline"&&(tlLastView!=="timeline"||tlLastDataset!==state.dataset);
+  if(!enteringTimeline)tlLandingGen++; // 앞선 랜딩의 지연 보정이 뒤늦게 따라오지 않게 한다.
   const DS=DATASETS[state.dataset]||DATASETS.dec03;
   updateMetaTitle(DS.title);
   document.querySelectorAll(".switcher button").forEach(b=>b.setAttribute("aria-selected",String(b.dataset.ds===state.dataset)));
@@ -2260,6 +2325,7 @@ function render(){
     if(iview){iview.innerHTML=renderImpeachment();impBind(iview)}
     const impAsOf=IMP.data&&IMP.data.meta&&IMP.data.meta.asOf;
     document.getElementById("asof").textContent=impAsOf?fmt(impAsOf)+" 기준 · 국회 회의록·언론 보도 종합":"국회 회의록·언론 보도 종합";
+    tlLastView=state.view;tlLastDataset=state.dataset;
     return;
   }
   if(state.err){gview.innerHTML="";jview.innerHTML="";view.innerHTML=`<div class="empty-state">${esc(state.err)}</div>`;return}
@@ -2269,6 +2335,9 @@ function render(){
     document.getElementById("asof").textContent=REMOTE.error?"재판 기록을 불러오지 못했습니다":"재판 기록을 불러오는 중";
     return;
   }
+  // 여기서부터는 실제 목록을 그리므로 '어느 뷰를 보고 있는지'를 기록한다.
+  // 로딩·오류 화면에서는 기록하지 않아, 데이터가 도착했을 때를 타임라인 진입으로 본다.
+  tlLastView=state.view;tlLastDataset=state.dataset;
   const {cases,P}=model();
   renderSummary(cases);
   renderInsights(cases);
@@ -2309,6 +2378,9 @@ function render(){
   // 이벤트 바인딩
   if(state.view==="timeline"){
     document.querySelectorAll(".tf-chip").forEach(b=>b.onclick=()=>{state.tlSched=b.dataset.tf==="sched";pushURL();render()});
+    // '오늘로' 버튼: 스크롤해 내려간 뒤에도 오늘 기준선으로 한 번에 돌아간다.
+    document.querySelectorAll("[data-tl-today]").forEach(b=>b.onclick=()=>{if(!scrollToTimelineToday(true))window.scrollTo({top:0,behavior:"smooth"})});
+    if(enteringTimeline)landOnTimelineToday();
   }
   if(state.view==="people"){
     document.querySelectorAll(".cat-btn").forEach(btn=>{
