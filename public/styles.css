@@ -180,6 +180,14 @@ h1{font-family:var(--f-display);font-weight:700;font-size:clamp(30px,6vw,46px);l
 .sent-chip.acq .what{color:var(--acq)}
 .note{font-size:13px;color:var(--muted);border-top:1px solid var(--line);padding-top:18px;display:grid;gap:8px;max-width:80ch}
 .note p{margin:0}
+/* 자바스크립트가 꺼진 브라우저에서만 보이는 기록 요약(<noscript> 안). 앱 화면에는 영향이 없다. */
+.seo-static{display:grid;gap:10px;max-width:80ch}
+.seo-static h2{font-family:var(--f-display);font-size:20px;margin:0}
+.seo-static h3{font-size:15px;margin:10px 0 0}
+.seo-static p,.seo-static ul{margin:0}
+.seo-static ul{padding-left:18px;display:grid;gap:4px}
+.seo-static li{font-size:13.5px}
+.seo-static .seo-meta{font-family:var(--f-mono);font-size:12px;color:var(--muted)}
 .empty-state{padding:30px;text-align:center;color:var(--muted);background:var(--surface);border:1px dashed var(--line)}
 /* 데이터 로딩 실패 안내: 화면 어느 탭에서도 보이도록 헤더 아래에 둔다 */
 .load-error{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin:14px 0 0;padding:11px 14px;font-size:14px;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-left:3px solid #B4423A}

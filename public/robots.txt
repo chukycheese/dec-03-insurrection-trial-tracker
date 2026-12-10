@@ -1,8 +1,40 @@
+# 12·3 재판기록부 — 크롤링 정책
+# 검색엔진과 AI 검색·요약 봇이 모두 읽을 수 있게 열어 둡니다.
+
 User-agent: *
 Allow: /
 
+# 검색엔진
+User-agent: Googlebot
+Allow: /
+
+User-agent: Yeti
+Allow: /
+
+User-agent: bingbot
+Allow: /
+
+# AI 검색·요약 봇
+User-agent: GPTBot
+Allow: /
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+# 링크 미리보기
 User-agent: Twitterbot
 Allow: /
 
 User-agent: facebookexternalhit
 Allow: /
+
+Sitemap: https://dec-03-insurrection-trial-tracker.inkstone.workers.dev/sitemap.xml
