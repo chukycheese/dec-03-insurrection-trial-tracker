@@ -40,12 +40,18 @@ export const SITE = {
 
 // 기록부 정의. title·lede 는 public/app.js 의 DATASETS 와 같은 문자열이어야 한다
 // (tests/seo.test.js 가 app.js 안에 그대로 있는지 확인한다).
+//
+// page  = 저장소 안의 생성 파일 경로(public/ 기준). 파일명은 .html 그대로 둔다.
+// route = 공개 주소 경로(확장자 없음). Cloudflare Workers 정적 자산의 기본 html_handling 이
+//         *.html 요청을 확장자 없는 경로로 307 리다이렉트하므로, canonical·og:url·사이트맵·내부
+//         링크는 리다이렉트를 거치지 않는 이 주소를 가리킨다.
 export const RECORDS = [
   {
     key: "dec03",
     kind: "trials",
     dataFile: "insurrection-trials-data.json",
     page: "records/dec03.html",
+    route: "records/dec03",
     title: "12·3 내란 재판 기록부",
     pageTitle: "12·3 내란 재판 판결·형량 정리",
     lede: "12·3 비상계엄 관련 형사재판의 선고를 심급별로 정리했습니다. 사건번호·재판부·형량은 언론 보도를 대조해 적었고, 보도로 확인되지 않은 항목은 비워 두었습니다.",
@@ -57,6 +63,7 @@ export const RECORDS = [
     kind: "impeachment",
     dataFile: "impeachment-assembly-data.json",
     page: "records/impeachment.html",
+    route: "records/impeachment",
     title: "22대 국회 윤석열 탄핵 표결 기록부",
     pageTitle: "22대 국회 윤석열 탄핵 표결 기록 (301명 찬반)",
     lede: "2024년 12월 비상계엄 선포 직후 국회에서 진행된 1·2차 윤석열 대통령 탄핵소추안 및 12·4 비상계엄해제 요구안 표결 기록입니다. 제22대 국회의원 301명의 찬반·퇴장·공개 발언을 전수 정리했습니다.",
@@ -68,6 +75,7 @@ export const RECORDS = [
     kind: "trials",
     dataFile: "kim-trials-data.json",
     page: "records/kim.html",
+    route: "records/kim",
     title: "김건희·명태균 특검 재판 기록부",
     pageTitle: "김건희·명태균 특검 재판 판결·형량 정리",
     lede: "민중기 특별검사팀 기소 사건 종합 · 도이치모터스 주가조작 · 명태균 여론조사 및 공천개입 · 건진법사 및 통일교 청탁 등 관련 형사재판의 선고를 심급별로 정리했습니다.",
@@ -79,6 +87,7 @@ export const RECORDS = [
     kind: "trials",
     dataFile: "chae-trials-data.json",
     page: "records/chae.html",
+    route: "records/chae",
     title: "채상병 순직 및 수사외압 특검 재판 기록부",
     pageTitle: "채상병 특검 재판 판결·형량 정리",
     lede: "이명현 특별검사팀 기소 사건 종합 · 박정훈 대령 항명 재판 · 임성근 사단장 업무상과실치사 및 구명 로비 · 이종섭 호주대사 도피 및 국방부·대통령실 수사외압 의혹 형사재판의 선고를 심급별로 정리했습니다.",
@@ -102,6 +111,11 @@ const IMP_V1_SHORT = { 참석: "참석", 불참: "퇴장", 미재임: "미재임
 const IMP_PARTY_ORDER = ["더불어민주당", "국민의힘", "조국혁신당", "개혁신당", "진보당", "기본소득당", "사회민주당", "무소속"];
 
 const read = (path) => readFileSync(path, "utf8");
+
+// 기록부 페이지의 공개 주소. 정본 URL 은 확장자 없는 경로 하나만 쓴다.
+export const pageUrl = (record) => `${SITE.origin}/${record.route}`;
+// 사이트 안에서 쓰는 상대 링크(href).
+export const pageHref = (record) => `/${record.route}`;
 
 const esc = (value) =>
   String(value ?? "").replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
@@ -235,7 +249,7 @@ export function buildSitemap(entries) {
 
   const blocks = [url(SITE.home, newest, "daily", "1.0")];
   for (const entry of entries) {
-    blocks.push(url(`${SITE.origin}/${entry.record.page}`, lastmodOf(entry), "weekly", "0.8"));
+    blocks.push(url(pageUrl(entry.record), lastmodOf(entry), "weekly", "0.8"));
   }
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
@@ -271,7 +285,7 @@ export function buildLlmsTxt(entries) {
   lines.push("## 페이지");
   lines.push(`- [${SITE.name} (앱)](${SITE.home}): 네 기록부 전환, 타임라인·사건별·인물사전·관계도·재판부·형량비교, 초성 검색, 사건·인물 목록 CSV/JSON 내려받기. 본문은 자바스크립트로 데이터를 불러와 그립니다.`);
   for (const entry of entries) {
-    lines.push(`- [${entry.record.pageTitle}](${SITE.origin}/${entry.record.page}): ${entry.record.description}`);
+    lines.push(`- [${entry.record.pageTitle}](${pageUrl(entry.record)}): ${entry.record.description}`);
   }
   lines.push("");
 
@@ -382,11 +396,11 @@ footer p{margin:0 0 6px}
 `.trim();
 
 function pageShell({ record, headline, bodyHtml, asOf, jsonLd }) {
-  const canonical = `${SITE.origin}/${record.page}`;
+  const canonical = pageUrl(record);
   const nav = RECORDS.map((item) =>
     item.key === record.key
       ? `<li><span class="here">${esc(item.title)}</span></li>`
-      : `<li><a href="/${item.page}">${esc(item.title)}</a></li>`,
+      : `<li><a href="${pageHref(item)}">${esc(item.title)}</a></li>`,
   ).join("\n      ");
   return `<!doctype html>
 <html lang="ko">
@@ -601,9 +615,10 @@ export function buildRecordsPage(entry) {
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "CollectionPage",
+    "@id": pageUrl(record),
     name: record.pageTitle,
     description: record.description,
-    url: `${SITE.origin}/${record.page}`,
+    url: pageUrl(record),
     inLanguage: "ko",
     dateModified: asOf || undefined,
     isPartOf: { "@type": "WebSite", name: SITE.name, url: SITE.home },
@@ -646,7 +661,7 @@ export function buildStaticSummary(entries) {
   for (const entry of entries) {
     const { record } = entry;
     blocks.push(`    <section>`);
-    blocks.push(`      <h3><a href="/${record.page}">${esc(record.title)}</a></h3>`);
+    blocks.push(`      <h3><a href="${pageHref(record)}">${esc(record.title)}</a></h3>`);
     blocks.push(`      <p>${esc(record.lede)}</p>`);
     if (record.kind === "impeachment") {
       const meta = entry.data.meta || {};
@@ -683,7 +698,7 @@ export function buildStaticSummary(entries) {
         );
       }
     }
-    blocks.push(`      <p><a href="/${record.page}">${esc(record.title)} 전체 정리 보기</a></p>`);
+    blocks.push(`      <p><a href="${pageHref(record)}">${esc(record.title)} 전체 정리 보기</a></p>`);
     blocks.push(`    </section>`);
   }
 
