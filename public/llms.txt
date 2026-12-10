@@ -6,10 +6,10 @@
 
 ## 페이지
 - [12·3 재판기록부 (앱)](https://dec-03-insurrection-trial-tracker.inkstone.workers.dev/): 네 기록부 전환, 타임라인·사건별·인물사전·관계도·재판부·형량비교, 초성 검색, 사건·인물 목록 CSV/JSON 내려받기. 본문은 자바스크립트로 데이터를 불러와 그립니다.
-- [12·3 내란 재판 판결·형량 정리](https://dec-03-insurrection-trial-tracker.inkstone.workers.dev/records/dec03.html): 12·3 비상계엄 내란 재판의 확정 판결과 형량, 사건별 심급 진행 상황, 예정 공판 기일을 사건번호·재판부와 함께 정리했습니다.
-- [22대 국회 윤석열 탄핵 표결 기록 (301명 찬반)](https://dec-03-insurrection-trial-tracker.inkstone.workers.dev/records/impeachment.html): 2024년 12월 4일 비상계엄해제 요구안, 12월 7일 1차·12월 14일 2차 윤석열 대통령 탄핵소추안 표결 결과와 22대 국회의원 301명의 표결·입장을 정리했습니다.
-- [김건희·명태균 특검 재판 판결·형량 정리](https://dec-03-insurrection-trial-tracker.inkstone.workers.dev/records/kim.html): 민중기 특별검사팀이 기소한 김건희·명태균 관련 재판의 확정 판결과 형량, 사건별 심급 진행 상황, 예정 선고 기일을 정리했습니다.
-- [채상병 특검 재판 판결·형량 정리](https://dec-03-insurrection-trial-tracker.inkstone.workers.dev/records/chae.html): 이명현 특별검사팀이 기소한 채상병 순직·수사외압 관련 재판의 확정 판결과 형량, 사건별 심급 진행 상황, 예정 공판 기일을 정리했습니다.
+- [12·3 내란 재판 판결·형량 정리](https://dec-03-insurrection-trial-tracker.inkstone.workers.dev/records/dec03): 12·3 비상계엄 내란 재판의 확정 판결과 형량, 사건별 심급 진행 상황, 예정 공판 기일을 사건번호·재판부와 함께 정리했습니다.
+- [22대 국회 윤석열 탄핵 표결 기록 (301명 찬반)](https://dec-03-insurrection-trial-tracker.inkstone.workers.dev/records/impeachment): 2024년 12월 4일 비상계엄해제 요구안, 12월 7일 1차·12월 14일 2차 윤석열 대통령 탄핵소추안 표결 결과와 22대 국회의원 301명의 표결·입장을 정리했습니다.
+- [김건희·명태균 특검 재판 판결·형량 정리](https://dec-03-insurrection-trial-tracker.inkstone.workers.dev/records/kim): 민중기 특별검사팀이 기소한 김건희·명태균 관련 재판의 확정 판결과 형량, 사건별 심급 진행 상황, 예정 선고 기일을 정리했습니다.
+- [채상병 특검 재판 판결·형량 정리](https://dec-03-insurrection-trial-tracker.inkstone.workers.dev/records/chae): 이명현 특별검사팀이 기소한 채상병 순직·수사외압 관련 재판의 확정 판결과 형량, 사건별 심급 진행 상황, 예정 공판 기일을 정리했습니다.
 
 ## 12·3 내란 재판 기록부
 사건 28건(확정 6건), 판결 기록 40건, 예정 기일 31건, 등장 인물 56명. 기준일 2026-12-08 · 근거: 언론 보도·법원 공고 종합.

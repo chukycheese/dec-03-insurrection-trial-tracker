@@ -47,7 +47,7 @@ test("index.html: 요약 블록에 네 기록부 제목과 정적 요약 링크�
   const block = html.slice(html.indexOf("<!-- SEO:STATIC:START -->"), html.indexOf("<!-- SEO:STATIC:END -->"));
   for (const record of RECORDS) {
     assert.ok(block.includes(record.title), `${record.title} 이 요약 블록에 없습니다`);
-    assert.ok(block.includes(`href="/${record.page}"`), `${record.page} 링크가 요약 블록에 없습니다`);
+    assert.ok(block.includes(`href="/${record.route}"`), `${record.route} 링크가 요약 블록에 없습니다`);
   }
 });
 
@@ -55,9 +55,26 @@ test("index.html: 푸터의 정적 요약 링크가 실제 생성 파일을 가�
   const { RECORDS } = await seo;
   const html = readPublic("index.html");
   for (const record of RECORDS) {
-    const link = new RegExp(`<a href="/${record.page}">`);
-    assert.match(html, link, `index.html 에 ${record.page} 링크가 없습니다`);
+    const link = new RegExp(`<a href="/${record.route}">`);
+    assert.match(html, link, `index.html 에 ${record.route} 링크가 없습니다`);
     assert.ok(existsSync(join(publicDir, record.page)), `${record.page} 파일이 없습니다`);
+  }
+});
+
+// 확장자 없는 공개 주소: 파일은 .html 로 두고, 노출되는 주소는 전부 확장자 없이 하나만 쓴다.
+// (Workers 기본 html_handling 이 *.html → 확장자 없음으로 307 을 걸어 정본이 둘로 갈리므로)
+test("공개 주소: 기록부 route 는 파일 경로에서 .html 만 뗀 것이고, 문서 어디에도 .html 링크가 없다", async () => {
+  const { RECORDS } = await seo;
+  for (const record of RECORDS) {
+    assert.equal(record.route, record.page.replace(/\.html$/, ""), `${record.key}: route 와 page 가 어긋납니다`);
+    assert.ok(!record.route.endsWith(".html"), `${record.key}: route 에 확장자가 남았습니다`);
+  }
+  // index.html 의 내부 링크·canonical·사이트맵·llms.txt 어디에도 .html 이 남지 않는다.
+  for (const file of ["index.html", "sitemap.xml", "llms.txt", ...RECORDS.map((record) => record.page)]) {
+    const content = readPublic(file);
+    const htmlLinks = [...content.matchAll(/(?:href|content)="([^"]+\.html[^"]*)"/g)].map((match) => match[1]);
+    assert.deepEqual(htmlLinks, [], `${file} 에 .html 링크가 남아 있습니다: ${htmlLinks.join(", ")}`);
+    assert.ok(!content.includes(".html:") && !content.includes(".html)"), `${file} 에 .html 주소가 남아 있습니다`);
   }
 });
 
@@ -78,7 +95,7 @@ test("sitemap.xml: 홈과 네 기록부 페이지를 절대 주소로 담는다"
   const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
   assert.equal(locs.length, RECORDS.length + 1);
   assert.equal(locs[0], `${ORIGIN}/`);
-  for (const record of RECORDS) assert.ok(locs.includes(`${ORIGIN}/${record.page}`), `${record.page} 가 sitemap 에 없습니다`);
+  for (const record of RECORDS) assert.ok(locs.includes(`${ORIGIN}/${record.route}`), `${record.route} 가 sitemap 에 없습니다`);
   for (const loc of locs) assert.match(loc, /^https:\/\//, `절대 주소가 아닙니다: ${loc}`);
   for (const [, lastmod] of xml.matchAll(/<lastmod>([^<]+)<\/lastmod>/g)) {
     assert.match(lastmod, /^\d{4}-\d{2}-\d{2}$/, `lastmod 형식 오류: ${lastmod}`);
@@ -91,7 +108,7 @@ test("llms.txt: 사이트 요약·페이지·데이터·표기 정책을 담는�
   assert.match(txt, /^# 12·3 재판기록부\n/);
   assert.match(txt, /^> .+/m, "한 줄 요약(blockquote)이 없습니다");
   for (const record of RECORDS) {
-    assert.ok(txt.includes(`${ORIGIN}/${record.page}`), `${record.page} 링크가 없습니다`);
+    assert.ok(txt.includes(`${ORIGIN}/${record.route}`), `${record.route} 링크가 없습니다`);
   }
   assert.ok(txt.includes(`[sitemap.xml](${ORIGIN}/sitemap.xml)`), "sitemap 링크가 없습니다");
   for (const file of ["insurrection-trials-data.json", "impeachment-assembly-data.json", "kim-trials-data.json", "chae-trials-data.json"]) {
@@ -108,14 +125,20 @@ test("llms.txt: 사이트 요약·페이지·데이터·표기 정책을 담는�
 
 test("기록부 정적 페이지: 자기 canonical·제목·데이터 기반 본문을 갖는다", () => {
   const pages = [
-    ["records/dec03.html", "insurrection-trials-data.json", "12·3 내란 재판 판결·형량 정리"],
-    ["records/kim.html", "kim-trials-data.json", "김건희·명태균 특검 재판 판결·형량 정리"],
-    ["records/chae.html", "chae-trials-data.json", "채상병 특검 재판 판결·형량 정리"],
+    ["records/dec03", "insurrection-trials-data.json", "12·3 내란 재판 판결·형량 정리"],
+    ["records/kim", "kim-trials-data.json", "김건희·명태균 특검 재판 판결·형량 정리"],
+    ["records/chae", "chae-trials-data.json", "채상병 특검 재판 판결·형량 정리"],
   ];
-  for (const [page, file, title] of pages) {
+  for (const [route, file, title] of pages) {
+    const page = `${route}.html`;
     const html = readPublic(page);
     const data = loadJson(file);
-    assert.equal([...html.matchAll(/<link rel="canonical" href="([^"]+)">/g)].map((match) => match[1]).join(), `${ORIGIN}/${page}`);
+    // canonical·og:url·JSON-LD url/@id 는 확장자 없는 주소 하나를 가리킨다.
+    assert.equal([...html.matchAll(/<link rel="canonical" href="([^"]+)">/g)].map((match) => match[1]).join(), `${ORIGIN}/${route}`, `${page} canonical 이 다릅니다`);
+    assert.equal(html.match(/<meta property="og:url" content="([^"]+)">/)?.[1], `${ORIGIN}/${route}`, `${page} og:url 이 다릅니다`);
+    const jsonLd = JSON.parse(html.match(/<script type="application\/ld\+json">\n([\s\S]*?)\n<\/script>/)[1]);
+    assert.equal(jsonLd.url, `${ORIGIN}/${route}`, `${page} JSON-LD url 이 다릅니다`);
+    assert.equal(jsonLd["@id"], `${ORIGIN}/${route}`, `${page} JSON-LD @id 가 다릅니다`);
     assert.ok(html.includes(`<title>${title} — 12·3 재판기록부</title>`), `${page} 제목이 다릅니다`);
     assert.equal([...html.matchAll(/<h1>/g)].length, 1, `${page} 에 h1 이 하나가 아닙니다`);
     assert.match(html, /"@type": "CollectionPage"/);
