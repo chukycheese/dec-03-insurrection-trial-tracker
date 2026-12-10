@@ -7,6 +7,7 @@
     "validate:data": "node scripts/validate-data.mjs",
     "validate": "npm run validate:data && npm test",
     "build:offline": "node scripts/offline-build.mjs --write",
+    "build:seo": "node scripts/seo-build.mjs",
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
     "pages:deploy": "wrangler pages deploy . --project-name dec-03-insurrection-trial-tracker"

@@ -43,9 +43,32 @@ curl -O https://dec-03-insurrection-trial-tracker.inkstone.workers.dev/insurrect
 git clone https://github.com/chukycheese/dec-03-insurrection-trial-tracker.git
 ```
 
+## 검색·LLM 색인(SEO/AEO)
+첫 화면 HTML 은 데이터를 브라우저에서 불러와 그리는 앱이라, 스크립트를 실행하지 않는 검색 봇·LLM 크롤러에게는 사건·판결 내용이 보이지 않습니다.
+`scripts/seo-build.mjs` 가 데이터 JSON 에서 아래 정적 산출물을 만들어 앱과 함께 배포합니다(생성물도 저장소에 커밋합니다).
+
+| 경로 | 내용 |
+| --- | --- |
+| `public/records/dec03.html` · `kim.html` · `chae.html` | 기록부별 판결·형량·일정·주요 인물 정적 요약(자바스크립트 없이 읽힘) |
+| `public/records/impeachment.html` | 12.4·12.7·12.14 표결 집계와 의원 301명 표결·입장 |
+| `public/llms.txt` | 사이트 요약·핵심 확정 판결·데이터 파일·표기 정책(LLM 인용용) |
+| `public/sitemap.xml` | 홈 + 기록부별 정적 요약 페이지 목록 |
+| `public/robots.txt` | Googlebot·Yeti·GPTBot·ClaudeBot·PerplexityBot·Google-Extended 허용과 `Sitemap:` 줄 |
+| `public/index.html` | `<link rel="canonical">` 와 `<!-- SEO:STATIC:START -->`~`END` 사이의 `<noscript>` 요약 블록 |
+
+`index.html` 은 마커 사이만 생성되고(head·푸터 링크는 직접 관리), 나머지 파일은 통째로 생성됩니다.
+`npm test` 는 canonical·sitemap·llms.txt·robots.txt·정적 페이지 내용과 함께 **생성물이 최신인지**를 검사하므로,
+데이터나 문구를 고쳤으면 다시 만들고 커밋해야 합니다.
+
+```bash
+npm run build:seo            # 정적 산출물 재생성
+npm run build:seo -- --check # 커밋된 산출물과 비교만(다르면 실패)
+```
+
 ## 프로젝트 구조
 - `public/`: 웹 앱 정적 파일(`index.html`, `styles.css`, `core.js`, `app.js`), 기록부 JSON 데이터, 이미지 에셋
-- `scripts/`: 데이터 무결성 검증(`validate-data.mjs`) 및 오프라인 HTML 빌드(`offline-build.mjs`) 스크립트
+- `public/records/`: 기록부별 정적 요약 페이지(생성물), `llms.txt`·`sitemap.xml`·`robots.txt`(검색·LLM 색인용)
+- `scripts/`: 데이터 무결성 검증(`validate-data.mjs`), 오프라인 HTML 빌드(`offline-build.mjs`), SEO 정적 산출물 빌드(`seo-build.mjs`)
 - `tests/`: 핵심 로직 단위 테스트(`node:test`)
 - `wrangler.jsonc`: Cloudflare Workers 정적 에셋 배포 설정
 
@@ -56,6 +79,7 @@ npm run dev           # 로컬 개발 서버 실행
 npm test              # 단위 테스트
 npm run validate      # 데이터 무결성 검증 + 단위 테스트
 npm run build:offline # 오프라인 단일 HTML 재생성
+npm run build:seo     # SEO 정적 산출물(sitemap·llms.txt·기록부 요약 페이지) 재생성
 ```
 
 ## 데이터 갱신 규칙
@@ -79,6 +103,8 @@ npm run build:offline # 오프라인 단일 HTML 재생성
 # 1) public/*-data.json 수정 (사건·판결·선고·인물·판사)
 # 2) 오프라인 사본 재생성 — 안 하면 오프라인 대조 검증에서 걸러집니다
 npm run build:offline
-# 3) 무결성 검증 + 단위 테스트
+# 3) SEO 정적 산출물 재생성 — 안 하면 seo 테스트에서 걸립니다
+npm run build:seo
+# 4) 무결성 검증 + 단위 테스트
 npm run validate
 ```
