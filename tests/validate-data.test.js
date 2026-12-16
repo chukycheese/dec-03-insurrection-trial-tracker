@@ -350,15 +350,26 @@ test("공개 데이터셋 3종은 무결성 규칙을 모두 통과한다", asyn
   }
 });
 
-test("2026-11/12 예정 일정은 pending 판결 항목으로 남아 있다", async () => {
+test("앞으로 예정된 기일·결심·선고는 pending 판결 항목으로 남아 있다", async () => {
   const { findUnscheduledDates } = await rules;
   const data = loadDataset("insurrection-trials-data.json");
+  const asOf = data.meta.info.asOf;
   const scheduled = Object.values(data.rulings)
-    .filter((ruling) => ruling.kind === "pending" && ruling.date >= "2026-11-24")
+    .filter((ruling) => ruling.kind === "pending" && ruling.date > asOf)
     .map((ruling) => `${ruling.caseId}|${ruling.date}`)
     .sort();
-  // heo(2026-11-30 선고)는 11-30 무죄 선고로 종결되어 pending 목록에서 빠졌다.
-  for (const key of ["yoon-main|2027-01-26", "kimthy|2026-11-25", "sim|2026-12-01", "chosh|2026-12-10", "chosh|2026-12-31", "kimht|2026-12-10", "kimht|2026-12-24"]) {
+  // 보도 미확인 정기 공판·단순 준비기일 카드는 정리했지만(이슈 #56), 앞으로의 기일·결심·선고는
+  // 타임라인 '선고·공판 예정' 목록에 잡히도록 pending 항목으로 남긴다.
+  for (const key of [
+    "generals|2026-12-17",
+    "generals|2026-12-28",
+    "generals|2027-01-14",
+    "han|2027-01-18",
+    "chosh|2026-12-31",
+    "kimht|2026-12-24",
+    "yoon-main|2027-01-26",
+    "hwang|2027-01-28",
+  ]) {
     assert.ok(scheduled.includes(key), `예정 항목이 없습니다: ${key}`);
   }
   assert.deepEqual(findUnscheduledDates(data.rulings, data.meta.info.asOf), []);
