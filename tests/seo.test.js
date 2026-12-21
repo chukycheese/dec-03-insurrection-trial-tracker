@@ -198,3 +198,49 @@ test("기록부 제목·설명 문구가 앱(app.js)과 어긋나지 않는다",
     assert.ok(app.includes(record.lede), `app.js 의 설명 문구와 ${record.key} lede 가 다릅니다`);
   }
 });
+
+test("_headers: 보안 헤더와 정적 자산 캐시 규칙이 설정되어 있다", () => {
+  assert.ok(existsSync(join(publicDir, "_headers")), "public/_headers 파일이 없습니다");
+  const headers = readPublic("_headers");
+  assert.match(headers, /^\/\*\n/m, "전역 /* 경로 블록이 없습니다");
+  for (const required of [
+    "X-Content-Type-Options: nosniff",
+    "Referrer-Policy: strict-origin-when-cross-origin",
+    "X-Frame-Options: DENY",
+    "Permissions-Policy:",
+    "Cache-Control:",
+  ]) {
+    assert.ok(headers.includes(required), `_headers 에 ${required} 헤더가 없습니다`);
+  }
+  assert.match(headers, /^\/assets\/photos\/\*/m, "WebP 인물 사진 캐시 규칙이 없습니다");
+  assert.match(headers, /^\/\*\.json/m, "JSON 데이터 캐시 규칙이 없습니다");
+});
+
+test("index.html 마크업·JSON-LD·탭 ARIA 회귀 검증", () => {
+  const html = readPublic("index.html");
+  assert.ok(!html.includes("claude:viewport-fit-sides"), "임시 claude:viewport-fit-sides 메타가 남아 있습니다");
+  assert.match(html, /<\/body>\s*<\/html>\s*$/, "</html> 앞에 닫는 </body> 태그가 없습니다");
+
+  const jsonLd = JSON.parse(html.match(/<script type="application\/ld\+json">\n([\s\S]*?)\n<\/script>/)[1]);
+  assert.equal(jsonLd["@type"], "WebSite", 'JSON-LD "@type" 은 "WebSite" 여야 합니다');
+
+  const tabsMatch = html.match(/<div class="tabs"([^>]*)>([\s\S]*?)<\/div>/);
+  assert.ok(tabsMatch, ".tabs 요소가 없습니다");
+  assert.match(tabsMatch[1], /role="tablist"/);
+  assert.match(tabsMatch[1], /aria-label="[^"]+"/);
+
+  const tabButtons = [...tabsMatch[2].matchAll(/<button\b([^>]*)>/g)].map((m) => m[1]);
+  assert.equal(tabButtons.length, 6, "탭 버튼 6개가 모두 있어야 합니다");
+  for (const attrs of tabButtons) {
+    assert.match(attrs, /role="tab"/);
+    assert.match(attrs, /aria-selected="(?:true|false)"/);
+    const ctrl = attrs.match(/aria-controls="([^"]+)"/);
+    assert.ok(ctrl, `탭 버튼에 aria-controls 가 없습니다: ${attrs}`);
+    assert.ok(html.includes(`id="${ctrl[1]}"`), `aria-controls="${ctrl[1]}" 대상 요소가 index.html 에 없습니다`);
+  }
+
+  const app = readPublic("app.js");
+  for (const key of ["ArrowLeft", "ArrowRight", "Home", "End"]) {
+    assert.ok(app.includes(`"${key}"`), `app.js 탭 키보드 내비게이션에 ${key} 처리가 없습니다`);
+  }
+});

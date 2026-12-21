@@ -1041,7 +1041,7 @@ function render(){
   if(!enteringTimeline)tlLandingGen++; // 앞선 랜딩의 지연 보정이 뒤늦게 따라오지 않게 한다.
   const DS=DATASETS[state.dataset]||DATASETS.dec03;
   updateMetaTitle(DS.title);
-  document.querySelectorAll(".switcher button").forEach(b=>b.setAttribute("aria-selected",String(b.dataset.ds===state.dataset)));
+  document.querySelectorAll(".switcher button").forEach(b=>{const sel=b.dataset.ds===state.dataset;b.setAttribute("aria-selected",String(sel));b.setAttribute("tabindex",sel?"0":"-1")});
   if(lastSwitcherDs!==state.dataset){lastSwitcherDs=state.dataset;scrollActiveSwitcherIntoView()}
   // 탄핵 표결은 하위 탭이 아니라 상단 스위처가 고르는 별도 기록부다.
   const impOn=state.dataset==="impeachment";
@@ -1063,7 +1063,7 @@ function render(){
   if(noteEl)noteEl.hidden=impOn;
   const noteCourt=document.getElementById("note-court");
   if(noteCourt&&DS.noteCourt)noteCourt.innerHTML=DS.noteCourt;
-  document.querySelectorAll(".tabs button").forEach(b=>b.setAttribute("aria-selected",b.dataset.view===state.view));
+  document.querySelectorAll(".tabs button").forEach(b=>{const sel=b.dataset.view===state.view;b.setAttribute("aria-selected",String(sel));b.setAttribute("tabindex",sel?"0":"-1")});
   if(lastTabScrollView!==state.view){lastTabScrollView=state.view;scrollActiveTabIntoView()}
   const view=document.getElementById("view");
   const gview=document.getElementById("view-graph");
@@ -1177,6 +1177,26 @@ document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{
   state.view=b.dataset.view;try{localStorage.setItem("ins-view",state.view)}catch(e){}replaceHash();render();
   if(prevView!==state.view)trackEvent('view_change',{view:state.view,dataset:state.dataset});
 });
+// 탭 목록 키보드 내비게이션: 화살표·Home/End 로 탭 포커스 이동 (Enter/Space 로 활성화)
+function bindTablistKeyboard(selector){
+  const list=document.querySelector(selector);
+  if(!list||typeof list.addEventListener!=="function")return;
+  list.addEventListener("keydown",e=>{
+    const tabs=Array.from(list.querySelectorAll('[role="tab"]')).filter(b=>!b.hidden&&!b.disabled);
+    const idx=tabs.indexOf(document.activeElement);
+    if(idx===-1)return;
+    let next=-1;
+    if(e.key==="ArrowRight")next=(idx+1)%tabs.length;
+    else if(e.key==="ArrowLeft")next=(idx-1+tabs.length)%tabs.length;
+    else if(e.key==="Home")next=0;
+    else if(e.key==="End")next=tabs.length-1;
+    if(next===-1)return;
+    e.preventDefault();
+    tabs[next].focus();
+  });
+}
+bindTablistKeyboard(".tabs");
+bindTablistKeyboard(".switcher");
 // 검색 이벤트는 500ms 디바운스 후 2자 이상일 때만 보낸다 (타이핑 중 과다 전송 방지)
 let searchTrackTimer=null;
 function trackSearchDebounced(){

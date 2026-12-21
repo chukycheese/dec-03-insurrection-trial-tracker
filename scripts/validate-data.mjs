@@ -190,6 +190,20 @@ function validateDataset(file, data) {
         `(타임라인 "선고·공판 예정"에 표시되지 않습니다 — pending 판결로 분리하세요)`,
     );
   }
+
+  // 기한 경과 예정 경고: 기준일(asOf) 이전 날짜인데 kind=pending 항목의 result 에 "예정" 문구가 남아 있으면 알린다.
+  if (typeof asOf === "string" && /^\d{4}-\d{2}-\d{2}$/.test(asOf)) {
+    for (const [rulingId, ruling] of Object.entries(rulings)) {
+      if (!isObject(ruling) || ruling.kind !== "pending") continue;
+      if (!ruling.date || !/^\d{4}-\d{2}-\d{2}$/.test(ruling.date)) continue;
+      if (ruling.date < asOf && String(ruling.result || "").includes("예정")) {
+        warn(
+          file,
+          `rulings.${rulingId} 는 기준일(${asOf}) 이전 날짜(${ruling.date})인데 result 에 "예정" 문구가 남아 있습니다 — 진행 결과를 확인해 갱신하세요`,
+        );
+      }
+    }
+  }
 }
 
 function validateOfflineHtml(file) {
