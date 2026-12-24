@@ -30,8 +30,8 @@ export const STATIC_START = "<!-- SEO:STATIC:START -->";
 export const STATIC_END = "<!-- SEO:STATIC:END -->";
 
 export const SITE = {
-  origin: "https://dec-03-insurrection-trial-tracker.inkstone.workers.dev",
-  home: "https://dec-03-insurrection-trial-tracker.inkstone.workers.dev/",
+  origin: "https://trial.chukycheese.dev",
+  home: "https://trial.chukycheese.dev/",
   name: "12·3 재판기록부",
   subtitle: "12·3 내란 재판 · 3대 특검 · 2024.12 탄핵 표결 기록",
   disclaimer:

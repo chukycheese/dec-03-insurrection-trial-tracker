@@ -37,4 +37,4 @@ Allow: /
 User-agent: facebookexternalhit
 Allow: /
 
-Sitemap: https://dec-03-insurrection-trial-tracker.inkstone.workers.dev/sitemap.xml
+Sitemap: https://trial.chukycheese.dev/sitemap.xml

@@ -12,7 +12,7 @@ const seo = import("../scripts/seo-build.mjs");
 
 const publicDir = join(__dirname, "..", "public");
 const readPublic = (path) => readFileSync(join(publicDir, path), "utf8");
-const ORIGIN = "https://dec-03-insurrection-trial-tracker.inkstone.workers.dev";
+const ORIGIN = "https://trial.chukycheese.dev";
 
 // 인용 금지 언론사(저장소 규칙). 생성물 어디에도 이름이 남아서는 안 된다.
 const EXCLUDED_OUTLETS = ["위키트리", "허프포스트", "인사이트", "뉴데일리", "데일리안", "시사타파뉴스", "민들레"];
