@@ -2,6 +2,11 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "dec-03-insurrection-trial-tracker",
   "compatibility_date": "2026-10-01",
+  // 커스텀 도메인(#62). 전환 기간에는 기존 *.workers.dev 주소도 함께 유지한다.
+  "routes": [
+    { "pattern": "trial.chukycheese.dev", "custom_domain": true }
+  ],
+  "workers_dev": true,
   "assets": {
     "directory": "./public"
   }

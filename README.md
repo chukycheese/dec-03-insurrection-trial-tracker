@@ -2,7 +2,7 @@
 
 12·3 비상계엄 및 내란·특검 관련 주요 사건의 재판 진행 상황, 선고 내역, 국회 탄핵 표결 기록을 정리하고 시각화한 웹 프로젝트입니다.
 
-- **라이브 사이트**: https://dec-03-insurrection-trial-tracker.inkstone.workers.dev/
+- **라이브 사이트**: https://trial.chukycheese.dev/
 
 ## 주요 기능
 - **4개 기록부 통합 조회**: 12·3 내란 재판, 윤석열 탄핵 표결, 김건희·명태균 특검, 채상병 특검 탭 전환
@@ -25,19 +25,19 @@
 | `pcat` / `jcat` | 인물사전·재판부 분류 | `?pcat=군%20지휘부` |
 | `sort` / `csort` / `cfilter` | 인물 정렬·형량비교 정렬/필터 | `?csort=name&cfilter=acq` |
 
-예: `https://dec-03-insurrection-trial-tracker.inkstone.workers.dev/?q=김용현&status=trial#dec03/cases`
+예: `https://trial.chukycheese.dev/?q=김용현&status=trial#dec03/cases`
 
 ## 데이터 내려받기
 각 기록부 데이터는 `public/` 아래 JSON 파일로 제공되며, 아래 주소에서 바로 내려받거나 저장소를 클론해 사용할 수 있습니다.
 
-- **12·3 내란 재판**: `https://dec-03-insurrection-trial-tracker.inkstone.workers.dev/insurrection-trials-data.json`
-- **윤석열 탄핵 표결**: `https://dec-03-insurrection-trial-tracker.inkstone.workers.dev/impeachment-assembly-data.json`
-- **김건희·명태균 특검**: `https://dec-03-insurrection-trial-tracker.inkstone.workers.dev/kim-trials-data.json`
-- **채상병 특검**: `https://dec-03-insurrection-trial-tracker.inkstone.workers.dev/chae-trials-data.json`
+- **12·3 내란 재판**: `https://trial.chukycheese.dev/insurrection-trials-data.json`
+- **윤석열 탄핵 표결**: `https://trial.chukycheese.dev/impeachment-assembly-data.json`
+- **김건희·명태균 특검**: `https://trial.chukycheese.dev/kim-trials-data.json`
+- **채상병 특검**: `https://trial.chukycheese.dev/chae-trials-data.json`
 
 ```bash
 # 특정 데이터만 바로 받기
-curl -O https://dec-03-insurrection-trial-tracker.inkstone.workers.dev/insurrection-trials-data.json
+curl -O https://trial.chukycheese.dev/insurrection-trials-data.json
 
 # 전체 저장소 내려받기 (public/*-data.json 포함)
 git clone https://github.com/chukycheese/dec-03-insurrection-trial-tracker.git
