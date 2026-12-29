@@ -878,6 +878,40 @@ mark.hl{background:#FFF1A8;color:inherit;padding:0 1px;border-radius:2px;box-dec
   .ct-list li{gap:6px 8px;font-size:12.5px}
   .ct-list .pill{font-size:11px;padding:1px 7px}
 }
+
+/* ===== 모바일(≤768px) 하단 네비게이션 바 ===== */
+/* 데스크톱에서는 감춘다. 모바일에서는 상단 .tabs 대신 이 5칸 바가 보기 전환을 맡는다. */
+.bottom-nav{display:none}
+.bn-bar{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:stretch;background:var(--surface);border-top:1px solid var(--line);box-shadow:0 -4px 16px rgba(0,0,0,.10);padding-bottom:env(safe-area-inset-bottom,0px)}
+.bn-btn{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:56px;padding:7px 2px 6px;color:var(--muted);font-size:11px;font-weight:600;line-height:1.2;letter-spacing:-.01em;position:relative;white-space:nowrap;-webkit-tap-highlight-color:transparent}
+.bn-btn svg{width:22px;height:22px;display:block}
+.bn-btn[aria-current="page"]{color:var(--accent)}
+.bn-btn[aria-current="page"]::before{content:"";position:absolute;top:0;left:22%;right:22%;height:2px;border-radius:0 0 2px 2px;background:var(--accent)}
+.bn-btn[aria-expanded="true"]{color:var(--accent)}
+.bn-btn:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.bn-btn[disabled],.bn-btn[hidden]{display:none}
+.bn-sheet{position:absolute;left:12px;right:12px;bottom:calc(100% + 8px);background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 28px rgba(0,0,0,.20);padding:6px;display:grid;gap:2px;z-index:1}
+.bn-sheet[hidden]{display:none}
+.bn-sheet button{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:12px;width:100%;padding:11px 12px;border-radius:7px;color:var(--ink);font-size:14px;font-weight:600;-webkit-tap-highlight-color:transparent}
+.bn-sheet button:hover{background:var(--bg)}
+.bn-sheet button[aria-checked="true"]{color:var(--accent);background:var(--bg)}
+.bn-sheet button svg{width:22px;height:22px;flex:0 0 auto}
+.bn-sheet button span{display:grid;gap:1px;min-width:0}
+.bn-sheet button small{font-size:11.5px;font-weight:500;color:var(--muted);line-height:1.35}
+.bn-sheet button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.bn-sheet button[disabled],.bn-sheet button[hidden]{display:none}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .bottom-nav{--bn-shadow:rgba(0,0,0,.45)}:root:not([data-theme="light"]) .bn-bar{box-shadow:0 -4px 16px var(--bn-shadow, rgba(0,0,0,.45))}:root:not([data-theme="light"]) .bn-sheet{box-shadow:0 10px 28px var(--bn-shadow, rgba(0,0,0,.45))}}
+
+@media (max-width:768px){
+  .bottom-nav{display:block;position:fixed;left:0;right:0;bottom:0;z-index:40}
+  .bottom-nav[hidden]{display:none}
+  /* 상단 보기 탭 6칸은 하단 바와 중복되므로 모바일에서는 감춘다(기록부 스위처·검색·내보내기는 그대로). */
+  .controls .tabs,.controls .tabs[hidden]{display:none}
+  /* 바 높이(56px)+홈 인디케이터만큼 본문 아래 여백을 확보해 맨 아래 내용이 가리지 않게 한다. */
+  body{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+  .tl-today-btn{bottom:calc(70px + env(safe-area-inset-bottom,0px))}
+  #toast{bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+}
 </style>
 <script type="application/ld+json">
 {
@@ -1022,6 +1056,42 @@ mark.hl{background:#FFF1A8;color:inherit;padding:0 1px;border-radius:2px;box-dec
     <p><strong>정적 요약.</strong> 화면 없이 읽는 요약: <a href="/records/dec03">12·3 내란 재판</a> · <a href="/records/impeachment">윤석열 탄핵 표결</a> · <a href="/records/kim">김건희·명태균 특검</a> · <a href="/records/chae">채상병 특검</a>.</p>
   </section>
 </div>
+
+<!-- 모바일(≤768px) 하단 네비게이션 바: 기능·보기 전환 5칸. 데스크톱에서는 CSS 로 감춘다. -->
+<nav id="bottom-nav" class="bottom-nav" aria-label="보기 전환">
+  <div id="bn-sheet" class="bn-sheet" role="menu" aria-label="더보기 메뉴" hidden>
+    <button type="button" role="menuitemradio" aria-checked="false" data-view="judges" aria-controls="view-judges">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 9.5L12 4l8 5.5M5.5 10v8M10 10v8M14 10v8M18.5 10v8M3 20h18"/></svg>
+      <span><strong>재판부</strong><small>법원·부별 판사진과 선고 통계</small></span>
+    </button>
+    <button type="button" role="menuitemradio" aria-checked="false" data-view="charts" aria-controls="view">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 20v-7M12 20V4M19 20v-10M3 20h18"/></svg>
+      <span><strong>형량비교</strong><small>특검 구형과 심급별 선고 형량 비교</small></span>
+    </button>
+  </div>
+  <div class="bn-bar">
+    <button type="button" class="bn-btn" data-view="timeline" aria-controls="view" aria-current="page">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="5.5" cy="6" r="1.6"/><circle cx="5.5" cy="12" r="1.6"/><circle cx="5.5" cy="18" r="1.6"/><path d="M10.5 6h9.5M10.5 12h9.5M10.5 18h6.5"/></svg>
+      <span>타임라인</span>
+    </button>
+    <button type="button" class="bn-btn" data-view="cases" aria-controls="view">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>
+      <span>사건별</span>
+    </button>
+    <button type="button" class="bn-btn" data-view="people" aria-controls="view">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="3.6"/><path d="M4.8 20c1.1-3.6 3.9-5.4 7.2-5.4s6.1 1.8 7.2 5.4"/></svg>
+      <span>인물</span>
+    </button>
+    <button type="button" class="bn-btn" data-view="graph" aria-controls="view-graph">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="6" cy="6" r="2.4"/><circle cx="18" cy="7" r="2.4"/><circle cx="12" cy="18" r="2.4"/><path d="M8.3 6.4l7.4.5M7.2 8l3.6 7.8M16.6 9l-3.4 6.9"/></svg>
+      <span>관계도</span>
+    </button>
+    <button type="button" class="bn-btn" data-nav-more aria-haspopup="true" aria-expanded="false" aria-controls="bn-sheet">
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
+      <span>더보기</span>
+    </button>
+  </div>
+</nav>
 
 <script>
 // ===== core.js =====
@@ -2516,6 +2586,7 @@ function render(){
   const noteCourt=document.getElementById("note-court");
   if(noteCourt&&DS.noteCourt)noteCourt.innerHTML=DS.noteCourt;
   document.querySelectorAll(".tabs button").forEach(b=>{const sel=b.dataset.view===state.view;b.setAttribute("aria-selected",String(sel));b.setAttribute("tabindex",sel?"0":"-1")});
+  syncBottomNav();
   if(lastTabScrollView!==state.view){lastTabScrollView=state.view;scrollActiveTabIntoView()}
   const view=document.getElementById("view");
   const gview=document.getElementById("view-graph");
@@ -2624,10 +2695,77 @@ function render(){
   }
 }
 
-document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{
+// 보기 전환의 단일 입구: 상단 탭과 모바일 하단 바가 같은 경로를 쓴다.
+function switchView(view){
   const prevView=state.view;
-  state.view=b.dataset.view;try{localStorage.setItem("ins-view",state.view)}catch(e){}replaceHash();render();
+  state.view=view;try{localStorage.setItem("ins-view",state.view)}catch(e){}replaceHash();render();
   if(prevView!==state.view)trackEvent('view_change',{view:state.view,dataset:state.dataset});
+}
+document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>switchView(b.dataset.view));
+
+// ===== 모바일 하단 네비게이션 바 (≤768px, 표시는 CSS 가 맡는다) =====
+// 5칸: 타임라인·사건별·인물·관계도 + 더보기(재판부·형량비교 시트).
+// 상단 .tabs 와 같은 state.view 를 쓰고, 기록부·탭의 숨김/비활성 상태는 render() 의 syncBottomNav() 가 상단 탭에서 그대로 옮긴다.
+const BN_MORE=["judges","charts"];
+function bnSheetEl(){return document.getElementById("bn-sheet")}
+function bnMoreBtn(){return document.querySelector("#bottom-nav [data-nav-more]")}
+function bottomNavOpenMore(open){
+  const sheet=bnSheetEl(),more=bnMoreBtn();
+  if(!sheet||!more)return;
+  const yes=!!open&&!more.hidden&&!more.disabled;
+  sheet.hidden=!yes;
+  more.setAttribute("aria-expanded",String(yes));
+  if(yes){
+    const first=Array.from(sheet.querySelectorAll("button")).filter(b=>!b.hidden&&!b.disabled)[0];
+    if(first&&typeof first.focus==="function"){try{first.focus({preventScroll:true})}catch(e){first.focus()}}
+  }
+}
+function bottomNavIsOpen(){const s=bnSheetEl();return !!s&&!s.hidden}
+function syncBottomNav(){
+  const nav=document.getElementById("bottom-nav");
+  if(!nav)return;
+  const tabsEl=document.querySelector(".tabs");
+  // 탄핵 표결처럼 상단 보기 탭 바 자체가 감춰지는 기록부에서는 하단 바도 같이 감춘다.
+  const hide=state.dataset==="impeachment"||!tabsEl||!!tabsEl.hidden;
+  nav.hidden=hide;
+  if(hide){if(bottomNavIsOpen())bottomNavOpenMore(false);return}
+  const topTab=v=>document.querySelector('.tabs button[data-view="'+v+'"]');
+  const avail=v=>{const t=topTab(v);return !!t&&!t.hidden&&!t.disabled};
+  // 비활성(숨김·disabled) 보기는 하단 바·더보기 시트에서도 같이 숨기고 누를 수 없게 한다.
+  nav.querySelectorAll("[data-view]").forEach(btn=>{
+    const ok=avail(btn.dataset.view);
+    btn.hidden=!ok;
+    btn.disabled=!ok;
+    const on=ok&&state.view===btn.dataset.view;
+    btn.setAttribute("aria-current",on?"page":"false");
+    if(btn.getAttribute("role")==="menuitemradio")btn.setAttribute("aria-checked",String(on));
+  });
+  const more=bnMoreBtn();
+  if(more){
+    const anyMore=BN_MORE.some(avail);
+    more.hidden=!anyMore;
+    more.disabled=!anyMore;
+    // 현재 보기가 재판부·형량비교(더보기 안의 보기)면 '더보기' 탭에 active 표시.
+    const moreOn=anyMore&&BN_MORE.includes(state.view);
+    more.setAttribute("aria-current",moreOn?"page":"false");
+    if(!anyMore&&bottomNavIsOpen())bottomNavOpenMore(false);
+  }
+}
+document.querySelectorAll("#bottom-nav [data-view]").forEach(b=>b.onclick=()=>{
+  if(b.disabled)return;
+  bottomNavOpenMore(false);
+  switchView(b.dataset.view);
+});
+const bnMore=bnMoreBtn();
+if(bnMore)bnMore.onclick=e=>{e.stopPropagation();if(!bnMore.disabled)bottomNavOpenMore(!bottomNavIsOpen())};
+document.addEventListener("click",e=>{
+  if(!bottomNavIsOpen())return;
+  const t=e.target;
+  if(t&&t.closest&&(t.closest("#bn-sheet")||t.closest("[data-nav-more]")))return;
+  bottomNavOpenMore(false);
+});
+window.addEventListener("keydown",e=>{
+  if((e.key==="Escape"||e.key==="Esc")&&bottomNavIsOpen()){bottomNavOpenMore(false);const m=bnMoreBtn();if(m&&typeof m.focus==="function")m.focus()}
 });
 // 탭 목록 키보드 내비게이션: 화살표·Home/End 로 탭 포커스 이동 (Enter/Space 로 활성화)
 function bindTablistKeyboard(selector){

@@ -1064,6 +1064,7 @@ function render(){
   const noteCourt=document.getElementById("note-court");
   if(noteCourt&&DS.noteCourt)noteCourt.innerHTML=DS.noteCourt;
   document.querySelectorAll(".tabs button").forEach(b=>{const sel=b.dataset.view===state.view;b.setAttribute("aria-selected",String(sel));b.setAttribute("tabindex",sel?"0":"-1")});
+  syncBottomNav();
   if(lastTabScrollView!==state.view){lastTabScrollView=state.view;scrollActiveTabIntoView()}
   const view=document.getElementById("view");
   const gview=document.getElementById("view-graph");
@@ -1172,10 +1173,77 @@ function render(){
   }
 }
 
-document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{
+// 보기 전환의 단일 입구: 상단 탭과 모바일 하단 바가 같은 경로를 쓴다.
+function switchView(view){
   const prevView=state.view;
-  state.view=b.dataset.view;try{localStorage.setItem("ins-view",state.view)}catch(e){}replaceHash();render();
+  state.view=view;try{localStorage.setItem("ins-view",state.view)}catch(e){}replaceHash();render();
   if(prevView!==state.view)trackEvent('view_change',{view:state.view,dataset:state.dataset});
+}
+document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>switchView(b.dataset.view));
+
+// ===== 모바일 하단 네비게이션 바 (≤768px, 표시는 CSS 가 맡는다) =====
+// 5칸: 타임라인·사건별·인물·관계도 + 더보기(재판부·형량비교 시트).
+// 상단 .tabs 와 같은 state.view 를 쓰고, 기록부·탭의 숨김/비활성 상태는 render() 의 syncBottomNav() 가 상단 탭에서 그대로 옮긴다.
+const BN_MORE=["judges","charts"];
+function bnSheetEl(){return document.getElementById("bn-sheet")}
+function bnMoreBtn(){return document.querySelector("#bottom-nav [data-nav-more]")}
+function bottomNavOpenMore(open){
+  const sheet=bnSheetEl(),more=bnMoreBtn();
+  if(!sheet||!more)return;
+  const yes=!!open&&!more.hidden&&!more.disabled;
+  sheet.hidden=!yes;
+  more.setAttribute("aria-expanded",String(yes));
+  if(yes){
+    const first=Array.from(sheet.querySelectorAll("button")).filter(b=>!b.hidden&&!b.disabled)[0];
+    if(first&&typeof first.focus==="function"){try{first.focus({preventScroll:true})}catch(e){first.focus()}}
+  }
+}
+function bottomNavIsOpen(){const s=bnSheetEl();return !!s&&!s.hidden}
+function syncBottomNav(){
+  const nav=document.getElementById("bottom-nav");
+  if(!nav)return;
+  const tabsEl=document.querySelector(".tabs");
+  // 탄핵 표결처럼 상단 보기 탭 바 자체가 감춰지는 기록부에서는 하단 바도 같이 감춘다.
+  const hide=state.dataset==="impeachment"||!tabsEl||!!tabsEl.hidden;
+  nav.hidden=hide;
+  if(hide){if(bottomNavIsOpen())bottomNavOpenMore(false);return}
+  const topTab=v=>document.querySelector('.tabs button[data-view="'+v+'"]');
+  const avail=v=>{const t=topTab(v);return !!t&&!t.hidden&&!t.disabled};
+  // 비활성(숨김·disabled) 보기는 하단 바·더보기 시트에서도 같이 숨기고 누를 수 없게 한다.
+  nav.querySelectorAll("[data-view]").forEach(btn=>{
+    const ok=avail(btn.dataset.view);
+    btn.hidden=!ok;
+    btn.disabled=!ok;
+    const on=ok&&state.view===btn.dataset.view;
+    btn.setAttribute("aria-current",on?"page":"false");
+    if(btn.getAttribute("role")==="menuitemradio")btn.setAttribute("aria-checked",String(on));
+  });
+  const more=bnMoreBtn();
+  if(more){
+    const anyMore=BN_MORE.some(avail);
+    more.hidden=!anyMore;
+    more.disabled=!anyMore;
+    // 현재 보기가 재판부·형량비교(더보기 안의 보기)면 '더보기' 탭에 active 표시.
+    const moreOn=anyMore&&BN_MORE.includes(state.view);
+    more.setAttribute("aria-current",moreOn?"page":"false");
+    if(!anyMore&&bottomNavIsOpen())bottomNavOpenMore(false);
+  }
+}
+document.querySelectorAll("#bottom-nav [data-view]").forEach(b=>b.onclick=()=>{
+  if(b.disabled)return;
+  bottomNavOpenMore(false);
+  switchView(b.dataset.view);
+});
+const bnMore=bnMoreBtn();
+if(bnMore)bnMore.onclick=e=>{e.stopPropagation();if(!bnMore.disabled)bottomNavOpenMore(!bottomNavIsOpen())};
+document.addEventListener("click",e=>{
+  if(!bottomNavIsOpen())return;
+  const t=e.target;
+  if(t&&t.closest&&(t.closest("#bn-sheet")||t.closest("[data-nav-more]")))return;
+  bottomNavOpenMore(false);
+});
+window.addEventListener("keydown",e=>{
+  if((e.key==="Escape"||e.key==="Esc")&&bottomNavIsOpen()){bottomNavOpenMore(false);const m=bnMoreBtn();if(m&&typeof m.focus==="function")m.focus()}
 });
 // 탭 목록 키보드 내비게이션: 화살표·Home/End 로 탭 포커스 이동 (Enter/Space 로 활성화)
 function bindTablistKeyboard(selector){
