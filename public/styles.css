@@ -839,3 +839,37 @@ mark.hl{background:#FFF1A8;color:inherit;padding:0 1px;border-radius:2px;box-dec
   .ct-list li{gap:6px 8px;font-size:12.5px}
   .ct-list .pill{font-size:11px;padding:1px 7px}
 }
+
+/* ===== 모바일(≤768px) 하단 네비게이션 바 ===== */
+/* 데스크톱에서는 감춘다. 모바일에서는 상단 .tabs 대신 이 5칸 바가 보기 전환을 맡는다. */
+.bottom-nav{display:none}
+.bn-bar{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:stretch;background:var(--surface);border-top:1px solid var(--line);box-shadow:0 -4px 16px rgba(0,0,0,.10);padding-bottom:env(safe-area-inset-bottom,0px)}
+.bn-btn{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:56px;padding:7px 2px 6px;color:var(--muted);font-size:11px;font-weight:600;line-height:1.2;letter-spacing:-.01em;position:relative;white-space:nowrap;-webkit-tap-highlight-color:transparent}
+.bn-btn svg{width:22px;height:22px;display:block}
+.bn-btn[aria-current="page"]{color:var(--accent)}
+.bn-btn[aria-current="page"]::before{content:"";position:absolute;top:0;left:22%;right:22%;height:2px;border-radius:0 0 2px 2px;background:var(--accent)}
+.bn-btn[aria-expanded="true"]{color:var(--accent)}
+.bn-btn:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.bn-btn[disabled],.bn-btn[hidden]{display:none}
+.bn-sheet{position:absolute;left:12px;right:12px;bottom:calc(100% + 8px);background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 28px rgba(0,0,0,.20);padding:6px;display:grid;gap:2px;z-index:1}
+.bn-sheet[hidden]{display:none}
+.bn-sheet button{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:12px;width:100%;padding:11px 12px;border-radius:7px;color:var(--ink);font-size:14px;font-weight:600;-webkit-tap-highlight-color:transparent}
+.bn-sheet button:hover{background:var(--bg)}
+.bn-sheet button[aria-checked="true"]{color:var(--accent);background:var(--bg)}
+.bn-sheet button svg{width:22px;height:22px;flex:0 0 auto}
+.bn-sheet button span{display:grid;gap:1px;min-width:0}
+.bn-sheet button small{font-size:11.5px;font-weight:500;color:var(--muted);line-height:1.35}
+.bn-sheet button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.bn-sheet button[disabled],.bn-sheet button[hidden]{display:none}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .bottom-nav{--bn-shadow:rgba(0,0,0,.45)}:root:not([data-theme="light"]) .bn-bar{box-shadow:0 -4px 16px var(--bn-shadow, rgba(0,0,0,.45))}:root:not([data-theme="light"]) .bn-sheet{box-shadow:0 10px 28px var(--bn-shadow, rgba(0,0,0,.45))}}
+
+@media (max-width:768px){
+  .bottom-nav{display:block;position:fixed;left:0;right:0;bottom:0;z-index:40}
+  .bottom-nav[hidden]{display:none}
+  /* 상단 보기 탭 6칸은 하단 바와 중복되므로 모바일에서는 감춘다(기록부 스위처·검색·내보내기는 그대로). */
+  .controls .tabs,.controls .tabs[hidden]{display:none}
+  /* 바 높이(56px)+홈 인디케이터만큼 본문 아래 여백을 확보해 맨 아래 내용이 가리지 않게 한다. */
+  body{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+  .tl-today-btn{bottom:calc(70px + env(safe-area-inset-bottom,0px))}
+  #toast{bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+}
